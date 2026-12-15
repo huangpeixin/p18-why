@@ -6,45 +6,48 @@
 <meta name="theme-color" content="#f8f6ec">
 <title>十万个为什么 · 少年科学书架</title>
 <link rel="icon" href="mark.svg">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
+<script defer src="listen.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
 <header><div class="bar">
   <a class="brand" href="#home"><img src="mark.svg" alt="">少年科学书架</a>
-  <nav><a href="#home" aria-current="page">书架</a><button id="saved">收藏</button></nav>
+  <nav><button id="saved">收藏</button></nav>
   <button id="find" aria-label="搜索全书"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>搜索全书</span><kbd>/</kbd></button>
 </div></header>
 <main>
   <section id="home">
     <div class="hero">
       <div class="intro">
-        <div class="edition">少年儿童出版社　·　1980 年代版</div>
         <h1>十万个为什么</h1>
-        <p>9 门学科，14 册，1,828 个问题</p>
         <div class="actions"><a class="primary" id="start" href="#动物_1/22">开始阅读　→</a>
         <button id="shuffle"><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>随机读一篇</button></div>
         <small id="recent"></small>
       </div>
       <img class="hero-art" src="pond.webp" alt="一只红蜻蜓飞过盛开的睡莲">
     </div>
-    <div class="shelf-head"><h2>分册书架</h2><div id="filters" aria-label="按学科筛选"></div></div>
+    <div class="shelf-head"><div id="filters" aria-label="按学科筛选"></div></div>
     <div id="books"></div>
   </section>
   <section id="reader" hidden>
     <div id="tools">
-      <button id="toc">☰　目录</button>
+      <a href="#home" aria-label="回书架" title="回书架"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 5-7 7 7 7"/></svg></a>
+      <button id="toc">目录</button>
+      <button id="listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="sound" d="M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><span>朗读</span></button>
       <button id="py" aria-pressed="false">拼音</button>
       <button id="size" aria-label="切换字号">字号</button>
-      <button id="save" aria-pressed="false">收藏</button>
-      <a id="scan" target="_blank" rel="noopener">原页 ↗</a>
+      <button id="save" aria-label="收藏本篇" aria-pressed="false" title="收藏本篇"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z"/></svg></button>
     </div>
+    <div id="message" role="status"></div>
     <article id="article"></article>
     <div id="pager"></div>
   </section>
   <noscript>请开启 JavaScript 阅读电子书。</noscript>
 </main>
-<footer>旧版科普读物，文字识别可能有误，医学内容仅供历史阅读。<a href="https://github.com/mazingyu/shiwan-ge-weishenme-1980s" target="_blank" rel="noopener">扫描与电子化 · mazingyu ↗</a></footer>
+<footer><span>少年儿童出版社 · 1980 年代版　<a href="https://github.com/mazingyu/shiwan-ge-weishenme-1980s" target="_blank" rel="noopener">电子版来源</a></span><button id="install">添加到桌面</button></footer>
 <dialog aria-labelledby="heading">
   <div class="dialog-top"><h2 id="heading"></h2><button id="close" aria-label="关闭">×</button></div>
   <input id="query" type="search" placeholder="输入题目或正文关键词" aria-label="搜索关键词" autocomplete="off">

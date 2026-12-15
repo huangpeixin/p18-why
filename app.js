@@ -3,6 +3,26 @@ const dialog = select('dialog')
 const results = select('#results')
 const query = select('#query')
 const article = select('#article')
+const install=select('#install')
+let promptInstall
+window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault()
+  promptInstall=event
+})
+window.addEventListener('appinstalled',()=>{install.hidden=true})
+install.onclick=async()=>{
+  if(promptInstall){
+    const request=promptInstall
+    promptInstall=null
+    await request.prompt()
+    return
+  }
+  showDialog('添加到桌面',/iPhone|iPad|Macintosh/.test(navigator.userAgent)?
+    '用 Safari 打开，点「分享」，再选「添加到主屏幕」或「添加到程序坞」。':
+    '在浏览器菜单里选择「安装应用」或「添加到主屏幕」。')
+}
+const offlineReady='serviceWorker' in navigator&&window.isSecureContext?
+  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve()
 const base = 'https://mazingyu.github.io/shiwan-ge-weishenme-1980s/'
 const mirror = 'https://raw.githubusercontent.com/mazingyu/shiwan-ge-weishenme-1980s/63c34e1509755c4bc162ee4cae3feae487bfee43/'
 const prefix = '《十万个为什么》'
@@ -40,8 +60,9 @@ function persist(){
     select('#recent').textContent='浏览器未允许保存进度'
   }
 }
-let current, catalog, searchToken=0, renderToken=0
+let current, searchToken=0, renderToken=0
 async function fetchData(file){
+  if(!navigator.serviceWorker?.controller)await Promise.race([offlineReady,new Promise(resolve=>setTimeout(resolve,1800))])
   for(const origin of [base,mirror]){
     try{
       const response=await fetch(`${origin}电子版/data/${file}.js`,{signal:AbortSignal.timeout(13000)})
@@ -58,7 +79,7 @@ async function fetchData(file){
     }catch{}
   }
   cache.delete(file)
-  throw new Error('暂时无法从原站读取内容，请稍后重试。')
+  throw new Error(navigator.onLine?'暂时无法加载，请稍后重试。':'这部分还没下载，联网打开一次就能保存。')
 }
 function data(file){
   if(!cache.has(file))cache.set(file,fetchData(file))
@@ -69,15 +90,9 @@ function shelf(subject='全部'){
     <a class="book" href="#${book.id}/1" aria-label="${nameOf(book)}">
       <div class="cover" style="--color:${book.color}" aria-hidden="true">
         <span>十万个为什么</span><svg viewBox="0 0 100 100">${drawings[book.subject]}</svg><b>${book.subject}${book.part?'·'+book.part:''}</b>
-      </div><div class="caption">${nameOf(book)}<small data-count="${book.id}"></small></div>
+      </div>
     </a>`).join('')
   for(const button of select('#filters').children)button.setAttribute('aria-pressed',button.textContent===subject)
-  counts()
-}
-function counts(){
-  if(catalog)document.querySelectorAll('[data-count]').forEach(node=>{
-    node.textContent=catalog[prefix+node.dataset.count].entries.length+' 篇'
-  })
 }
 for(const subject of ['全部',...Object.keys(palette)]){
   const button=document.createElement('button')
@@ -91,7 +106,11 @@ function showDialog(title,html,search=false){
   results.innerHTML=html
   dialog.showModal()
   if(search){query.value='';query.focus()}
-  results.querySelector('[aria-current]')?.scrollIntoView({block:'center'})
+  let first=results.querySelector('[aria-current]')
+  if(first){
+    for(let step=0;step<3&&first.previousElementSibling;step++)first=first.previousElementSibling
+    results.scrollTop=first.offsetTop-results.offsetTop
+  }else results.scrollTop=0
 }
 function row(key,title,info,active=false){
   return `<a href="#${escapeText(key)}"${active?' aria-current="page"':''}>${escapeText(title)}<small>${escapeText(info)}</small></a>`
@@ -119,14 +138,14 @@ query.oninput=async()=>{
     if(token!==searchToken)return
     const matches=index.filter(([,num,title,text])=>`${title} ${text}`.toLowerCase().includes(term))
     matches.sort((left,right)=>Number(right[2].includes(term))-Number(left[2].includes(term)))
-    results.innerHTML=matches.length?matches.map(([id,num,title])=>row(id.slice(prefix.length)+'/'+num,title,`${id.slice(prefix.length).replace('_',' · ')}　第 ${num} 篇`)).join(''):'没有找到相关篇目'
+    results.innerHTML=matches.length?matches.map(([id,num,title])=>row(id.slice(prefix.length)+'/'+num,title,nameOf(books.find(book=>prefix+book.id===id)))).join(''):'没有找到相关篇目'
     results.scrollTop=0
   }catch(error){if(token===searchToken)results.textContent=error.message}
 }
 select('#saved').onclick=()=>showDialog('我的收藏',Object.entries(prefs.saved).reverse().map(([key,item])=>row(key,item.title,item.name)).join('')||'在阅读页点「收藏」，就能在这里找到喜欢的篇目。')
 select('#shuffle').onclick=async()=>{
   try{
-    catalog=await data('catalog')
+    const catalog=await data('catalog')
     const book=books[Math.floor(Math.random()*books.length)]
     location.hash=book.id+'/'+(1+Math.floor(Math.random()*catalog[prefix+book.id].entries.length))
   }catch(error){select('#recent').textContent=error.message}
@@ -140,17 +159,17 @@ function phonetics(text,sounds){
 }
 function setSize(){
   article.style.setProperty('--size',sizes[prefs.size]+'px')
-  select('#size').textContent='字 '+sizes[prefs.size]
 }
 function body(){
   const {item}=current
   article.classList.toggle('phonetic',prefs.py)
   select('#py').setAttribute('aria-pressed',prefs.py)
   select('#text').innerHTML=item.paras.map((text,index)=>`<p>${phonetics(text,item.py[index])}</p>`).join('')
+  narrator.highlight()
 }
 function saveState(){
   const saved=!!prefs.saved[current.key]
-  select('#save').textContent=saved?'已收藏':'收藏'
+  select('#save').title=saved?'取消收藏':'收藏本篇'
   select('#save').setAttribute('aria-pressed',saved)
   persist()
 }
@@ -161,15 +180,16 @@ select('#save').onclick=()=>{
 }
 select('#size').onclick=()=>{prefs.size=(prefs.size+1)%sizes.length;setSize();persist()}
 select('#py').onclick=()=>{prefs.py=!prefs.py;body();persist()}
-select('#toc').onclick=()=>showDialog(nameOf(current.book)+' · 目录',current.volume.articles.map(item=>
-  row(`${current.book.id}/${item.n}`,item.title,`第 ${item.n} 篇　原书 ${item.page} 页`,item.n===current.item.n)).join(''))
+select('#toc').onclick=()=>showDialog(nameOf(current.book),current.volume.articles.map(item=>
+  `<a class="chapter" href="#${current.book.id}/${item.n}"${item.n===current.item.n?' aria-current="page"':''}><span>${item.n}</span>${escapeText(item.title)}</a>`).join(''))
 async function extras(token,book,item){
   const [pictures,concepts]=await Promise.allSettled([data('illus'),data('concepts')])
   if(token!==renderToken)return
   for(const picture of pictures.value?.[prefix+book.id]?.[item.n]||[]){
     if(!/^assets\/illus\/[^/]+\/[\w.-]+\.jpg$/.test(picture.src))continue
     const image=new Image()
-    image.alt=`原书第 ${picture.page} 页插图`
+    image.alt=item.title+' 插图'
+    image.crossOrigin='anonymous'
     image.onerror=()=>{image.onerror=null;image.src=mirror+'电子版/'+picture.src}
     image.src=base+'电子版/'+picture.src
     select('#pictures').append(image)
@@ -179,6 +199,7 @@ async function extras(token,book,item){
     `<h3>${escapeText(note.title)}</h3>${escapeText(note.text)}<br><small>${escapeText(note.source)}</small>`).join('')+'</details>'
 }
 async function render(){
+  narrator.stop()
   const token=++renderToken
   let hash=''
   try{hash=decodeURIComponent(location.hash.slice(1))}catch{}
@@ -186,8 +207,7 @@ async function render(){
   const book=books.find(entry=>entry.id===id)
   select('#home').hidden=!!book
   select('#reader').hidden=!book
-  if(book)select('nav a').removeAttribute('aria-current')
-  else select('nav a').setAttribute('aria-current','page')
+  select('header').hidden=!!book
   window.scrollTo(0,0)
   if(!book){
     document.title='十万个为什么 · 少年科学书架'
@@ -210,26 +230,27 @@ async function render(){
     prefs.recent={key,name:nameOf(book),title:item.title}
     document.title=item.title+' · 十万个为什么'
     select('#tools').hidden=false
-    select('#scan').href=base+encodeURIComponent(volume.meta.pdf)+'#page='+(volume.offset+item.page)
-    article.innerHTML=`<small>${nameOf(book)}　/　第 ${item.n} 篇　·　原书 ${item.page} 页</small>
-      <h1>${escapeText(item.title)}</h1><div id="text"></div><div id="pictures"></div><div id="notes"></div>`
+    article.innerHTML=`<h1>${escapeText(item.title)}</h1>${book.subject==='医学'?'<small class="notice">旧版医学知识，请勿据此用药或治疗。</small>':''}<div id="text"></div><div id="pictures"></div><div id="notes"></div>`
     body()
     setSize()
     saveState()
-    if(item.links.length)article.insertAdjacentHTML('beforeend','<aside><strong>延伸阅读</strong>'+item.links.map(link=>
-      `<a href="#${escapeText(link.v.slice(prefix.length))}/${Number(link.n)}">${escapeText(link.t)}　↗</a>`).join('')+'</aside>')
+    if(item.links.length)article.insertAdjacentHTML('beforeend','<details><summary>相关问题</summary>'+item.links.map(link=>
+      `<a href="#${escapeText(link.v.slice(prefix.length))}/${Number(link.n)}">${escapeText(link.t)}</a>`).join('')+'</details>')
     select('#pager').innerHTML=`${item.n>1?`<a href="#${id}/${item.n-1}">← 上一篇</a>`:'<span></span>'}
       <a href="#home">回书架</a>${item.n<volume.articles.length?`<a href="#${id}/${item.n+1}">下一篇 →</a>`:'<span></span>'}`
     extras(token,book,item)
   }catch(error){
+    if(token!==renderToken)return
     article.textContent=error.message+'　'
     const retry=document.createElement('button')
     retry.textContent='重新加载'
     retry.onclick=render
-    article.append(retry)
+    const home=document.createElement('a')
+    home.href='#home'
+    home.textContent='　回书架'
+    article.append(retry,home)
   }
 }
 window.onhashchange=render
 shelf()
 render()
-data('catalog').then(value=>{catalog=value;counts()}).catch(()=>{})
