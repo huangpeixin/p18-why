@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f8f6ec">
+<title>十万个为什么 · 少年科学书架</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="bar">
+  <a class="brand" href="#home"><img src="mark.svg" alt="">少年科学书架</a>
+  <nav><a href="#home" aria-current="page">书架</a><button id="saved">收藏</button></nav>
+  <button id="find" aria-label="搜索全书"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>搜索全书</span><kbd>/</kbd></button>
+</div></header>
+<main>
+  <section id="home">
+    <div class="hero">
+      <div class="intro">
+        <div class="edition">少年儿童出版社　·　1980 年代版</div>
+        <h1>十万个为什么</h1>
+        <p>9 门学科，14 册，1,828 个问题</p>
+        <div class="actions"><a class="primary" id="start" href="#动物_1/22">开始阅读　→</a>
+        <button id="shuffle"><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>随机读一篇</button></div>
+        <small id="recent"></small>
+      </div>
+      <img class="hero-art" src="pond.webp" alt="一只红蜻蜓飞过盛开的睡莲">
+    </div>
+    <div class="shelf-head"><h2>分册书架</h2><div id="filters" aria-label="按学科筛选"></div></div>
+    <div id="books"></div>
+  </section>
+  <section id="reader" hidden>
+    <div id="tools">
+      <button id="toc">☰　目录</button>
+      <button id="py" aria-pressed="false">拼音</button>
+      <button id="size" aria-label="切换字号">字号</button>
+      <button id="save" aria-pressed="false">收藏</button>
+      <a id="scan" target="_blank" rel="noopener">原页 ↗</a>
+    </div>
+    <article id="article"></article>
+    <div id="pager"></div>
+  </section>
+  <noscript>请开启 JavaScript 阅读电子书。</noscript>
+</main>
+<footer>旧版科普读物，文字识别可能有误，医学内容仅供历史阅读。<a href="https://github.com/mazingyu/shiwan-ge-weishenme-1980s" target="_blank" rel="noopener">扫描与电子化 · mazingyu ↗</a></footer>
+<dialog aria-labelledby="heading">
+  <div class="dialog-top"><h2 id="heading"></h2><button id="close" aria-label="关闭">×</button></div>
+  <input id="query" type="search" placeholder="输入题目或正文关键词" aria-label="搜索关键词" autocomplete="off">
+  <div id="results"></div>
+</dialog>
+</body>
+</html>
