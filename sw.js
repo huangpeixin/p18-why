@@ -1,5 +1,5 @@
-const shell='p18-why-shell-v2'
-const reading='p18-why-reading-v1'
+const shell='p18-why-shell-v3'
+const reading='p18-why-reading-v2'
 const assets=['./','index.html','style.css','app.js','listen.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png']
 const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>{
@@ -29,8 +29,7 @@ self.addEventListener('fetch',event=>{
   url.hash=''
   if(urls.has(url.href)){
     event.respondWith(caches.open(shell).then(async cache=>await cache.match(url.href)||fetch(request)))
-  }else if(request.destination==='image'&&(url.href.startsWith('https://mazingyu.github.io/shiwan-ge-weishenme-1980s/')||
-           url.href.startsWith('https://raw.githubusercontent.com/mazingyu/shiwan-ge-weishenme-1980s/'))){
+  }else if(['data/','assets/illus/'].some(path=>url.href.startsWith(self.registration.scope+path))){
     event.respondWith(read(request))
   }
 })

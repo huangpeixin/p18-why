@@ -21,10 +21,9 @@ install.onclick=async()=>{
     '用 Safari 打开，点「分享」，再选「添加到主屏幕」或「添加到程序坞」。':
     '在浏览器菜单里选择「安装应用」或「添加到主屏幕」。')
 }
-if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{})
-const base = 'https://mazingyu.github.io/shiwan-ge-weishenme-1980s/'
-const mirror = 'https://raw.githubusercontent.com/mazingyu/shiwan-ge-weishenme-1980s/63c34e1509755c4bc162ee4cae3feae487bfee43/'
-const cdn = 'https://cdn.jsdelivr.net/gh/mazingyu/shiwan-ge-weishenme-1980s@63c34e1509755c4bc162ee4cae3feae487bfee43/'
+if(location.protocol==='file:')install.hidden=true
+else if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{})
+window.SWHY_VOL={}
 const prefix = '《十万个为什么》'
 const palette = {
   动物:['#255b4e','#9e4d34'],植物:['#637746','#397069'],天文:['#304761'],
@@ -61,8 +60,9 @@ function persist(){
   }
 }
 let current, searchToken=0, renderToken=0
-function decodeBook(file,script){
-  const payload=JSON.parse(script.slice(script.indexOf('=')+1).trim().replace(/;$/,''))
+function decodeBook(file){
+  const payload=file.startsWith('vols/')?window.SWHY_VOL[prefix+file.slice(5)]:window['SWHY_'+file.toUpperCase()]
+  if(!payload)throw new Error('书库文件不完整')
   if(file.startsWith('vols/')&&(!payload?.articles?.length||payload.meta?.id!==prefix+file.slice(5)))throw new Error('分册数据不完整')
   if(file!=='search')return payload
   const positions=new Map()
@@ -73,37 +73,24 @@ function decodeBook(file,script){
   })
 }
 async function fetchData(file){
-  const path=`电子版/data/${file}.js`
-  const controller=new AbortController()
-  const {signal}=controller
+  const script=document.createElement('script')
   let timer
-  async function download(origin,delay){
-    if(delay)await new Promise(resolve=>setTimeout(resolve,delay))
-    if(signal.aborted)throw new Error()
-    const response=await fetch(origin+path,{signal})
-    if(!response.ok)throw new Error()
-    const script=await response.text()
-    const payload=decodeBook(file,script)
-    if(window.isSecureContext&&'caches' in window){
-      caches.open('p18-why-reading-v1').then(store=>store.put(base+path,new Response(script))).catch(()=>{})
-    }
-    return payload
-  }
   try{
-    const cached=async()=>{
-      const store=await caches.open('p18-why-reading-v1')
-      const saved=await store.match(base+path)||await store.match(mirror+path)
-      if(!saved)throw new Error()
-      return decodeBook(file,await saved.text())
-    }
-    const deadline=new Promise((resolve,reject)=>{timer=setTimeout(reject,8000)})
-    return await Promise.race([deadline,Promise.any([cached(),download(base,100),download(cdn,850),download(mirror,2000)])])
+    if(!['search','catalog','illus','concepts'].includes(file)&&!books.some(book=>file==='vols/'+book.id))throw new Error()
+    await new Promise((resolve,reject)=>{
+      timer=setTimeout(reject,8000)
+      script.onload=resolve
+      script.onerror=reject
+      script.src=`./data/${file}.js`
+      document.head.append(script)
+    })
+    return decodeBook(file)
   }catch{
     cache.delete(file)
-    throw new Error(navigator.onLine?'没有连上书库，请重试。':'离线时只能阅读已打开的分册。')
+    throw new Error('未能读取书稿，请检查书库文件。')
   }finally{
     clearTimeout(timer)
-    controller.abort()
+    script.remove()
   }
 }
 function data(file){
@@ -214,9 +201,7 @@ async function extras(token,book,item){
     if(!/^assets\/illus\/[^/]+\/[\w.-]+\.jpg$/.test(picture.src))continue
     const image=new Image()
     image.alt=item.title+' 插图'
-    image.crossOrigin='anonymous'
-    image.onerror=()=>{image.onerror=null;image.src=mirror+'电子版/'+picture.src}
-    image.src=base+'电子版/'+picture.src
+    image.src='./'+picture.src
     select('#pictures').append(image)
   }
   const notes=concepts.value?.concepts.filter(concept=>item.progress.includes(concept.id)&&concept.note)||[]
@@ -246,9 +231,6 @@ async function render(){
   select('#tools').hidden=true
   select('#pager').innerHTML='<a href="#home">← 回书架</a>'
   article.textContent=`正在加载《${nameOf(book)}》…`
-  const hint=setTimeout(()=>{
-    if(token===renderToken)article.textContent='加载较慢，正在尝试其他来源…'
-  },1800)
   try{
     const volume=await data('vols/'+id)
     if(token!==renderToken)return
@@ -274,8 +256,6 @@ async function render(){
     retry.textContent='重新加载'
     retry.onclick=render
     article.append(retry)
-  }finally{
-    clearTimeout(hint)
   }
 }
 window.onhashchange=render
