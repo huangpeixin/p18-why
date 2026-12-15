@@ -21,10 +21,10 @@ install.onclick=async()=>{
     '用 Safari 打开，点「分享」，再选「添加到主屏幕」或「添加到程序坞」。':
     '在浏览器菜单里选择「安装应用」或「添加到主屏幕」。')
 }
-const offlineReady='serviceWorker' in navigator&&window.isSecureContext?
-  navigator.serviceWorker.register('./sw.js').then(()=>navigator.serviceWorker.ready).catch(()=>null):Promise.resolve()
+if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{})
 const base = 'https://mazingyu.github.io/shiwan-ge-weishenme-1980s/'
 const mirror = 'https://raw.githubusercontent.com/mazingyu/shiwan-ge-weishenme-1980s/63c34e1509755c4bc162ee4cae3feae487bfee43/'
+const cdn = 'https://cdn.jsdelivr.net/gh/mazingyu/shiwan-ge-weishenme-1980s@63c34e1509755c4bc162ee4cae3feae487bfee43/'
 const prefix = '《十万个为什么》'
 const palette = {
   动物:['#255b4e','#9e4d34'],植物:['#637746','#397069'],天文:['#304761'],
@@ -61,25 +61,50 @@ function persist(){
   }
 }
 let current, searchToken=0, renderToken=0
+function decodeBook(file,script){
+  const payload=JSON.parse(script.slice(script.indexOf('=')+1).trim().replace(/;$/,''))
+  if(file.startsWith('vols/')&&(!payload?.articles?.length||payload.meta?.id!==prefix+file.slice(5)))throw new Error('分册数据不完整')
+  if(file!=='search')return payload
+  const positions=new Map()
+  return payload.map(([id,page,title,text])=>{
+    const number=(positions.get(id)||0)+1
+    positions.set(id,number)
+    return [id,number,title,text]
+  })
+}
 async function fetchData(file){
-  if(!navigator.serviceWorker?.controller)await Promise.race([offlineReady,new Promise(resolve=>setTimeout(resolve,1800))])
-  for(const origin of [base,mirror]){
-    try{
-      const response=await fetch(`${origin}电子版/data/${file}.js`,{signal:AbortSignal.timeout(13000)})
-      if(!response.ok)continue
-      const script=await response.text()
-      const payload=JSON.parse(script.slice(script.indexOf('=')+1).trim().replace(/;$/,''))
-      if(file!=='search')return payload
-      const positions=new Map()
-      return payload.map(([id,page,title,text])=>{
-        const number=(positions.get(id)||0)+1
-        positions.set(id,number)
-        return [id,number,title,text]
-      })
-    }catch{}
+  const path=`电子版/data/${file}.js`
+  const controller=new AbortController()
+  const {signal}=controller
+  let timer
+  async function download(origin,delay){
+    if(delay)await new Promise(resolve=>setTimeout(resolve,delay))
+    if(signal.aborted)throw new Error()
+    const response=await fetch(origin+path,{signal})
+    if(!response.ok)throw new Error()
+    const script=await response.text()
+    const payload=decodeBook(file,script)
+    if(window.isSecureContext&&'caches' in window){
+      caches.open('p18-why-reading-v1').then(store=>store.put(base+path,new Response(script))).catch(()=>{})
+    }
+    return payload
   }
-  cache.delete(file)
-  throw new Error(navigator.onLine?'暂时无法加载，请稍后重试。':'这部分还没下载，联网打开一次就能保存。')
+  try{
+    const cached=async()=>{
+      const store=await caches.open('p18-why-reading-v1')
+      const saved=await store.match(base+path)||await store.match(mirror+path)
+      if(!saved)throw new Error()
+      return decodeBook(file,await saved.text())
+    }
+    const deadline=new Promise((resolve,reject)=>{timer=setTimeout(reject,8000)})
+    return await Promise.race([deadline,Promise.any([cached(),download(base,100),download(cdn,850),download(mirror,2000)])])
+  }catch{
+    cache.delete(file)
+    throw new Error(navigator.onLine?'没有连上书库，请重试。':'离线时只能阅读已打开的分册。')
+  }finally{
+    clearTimeout(timer)
+    controller.abort()
+  }
 }
 function data(file){
   if(!cache.has(file))cache.set(file,fetchData(file))
@@ -219,8 +244,11 @@ async function render(){
     return
   }
   select('#tools').hidden=true
-  select('#pager').innerHTML=''
-  article.textContent='正在翻开'+nameOf(book)+'…'
+  select('#pager').innerHTML='<a href="#home">← 回书架</a>'
+  article.textContent=`正在加载《${nameOf(book)}》…`
+  const hint=setTimeout(()=>{
+    if(token===renderToken)article.textContent='加载较慢，正在尝试其他来源…'
+  },1800)
   try{
     const volume=await data('vols/'+id)
     if(token!==renderToken)return
@@ -245,12 +273,15 @@ async function render(){
     const retry=document.createElement('button')
     retry.textContent='重新加载'
     retry.onclick=render
-    const home=document.createElement('a')
-    home.href='#home'
-    home.textContent='　回书架'
-    article.append(retry,home)
+    article.append(retry)
+  }finally{
+    clearTimeout(hint)
   }
 }
 window.onhashchange=render
 shelf()
 render()
+if(!select('#home').hidden&&!navigator.connection?.saveData){
+  const first=prefs.recent?.key.split('/')[0]||'动物_1'
+  data('vols/'+first).catch(()=>{})
+}
