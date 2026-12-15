@@ -1,4 +1,4 @@
-const shell='p18-why-shell-v3'
+const shell='p18-why-shell-v4'
 const reading='p18-why-reading-v2'
 const assets=['./','index.html','style.css','app.js','listen.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png']
 const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))
@@ -8,7 +8,7 @@ self.addEventListener('install',event=>{
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
     for(const name of await caches.keys()){
-      if(name.startsWith('p18-why-shell-')&&name!==shell)await caches.delete(name)
+      if(name.startsWith('p18-why-shell-')&&name!==shell||name==='p18-why-reading-v1')await caches.delete(name)
     }
     await self.clients.claim()
   })())
