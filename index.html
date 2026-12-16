@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script defer src="listen.js"></script>
+<script defer src="reading.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -35,6 +36,7 @@
     <div id="books"></div>
   </section>
   <section id="reader" hidden>
+    <div id="progress" aria-hidden="true"></div>
     <nav id="tools" aria-label="阅读工具" hidden>
       <a href="#home" aria-label="回书架"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h4v16H3zM7 6h4v14H7zM13 5l4-1 4 15-4 1zM3 9h4"/></svg>书架</a>
       <button id="toc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11"/></svg>目录</button>
@@ -42,6 +44,7 @@
       <button id="py" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3 3 2 3-2M17 9v11m0-5.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0"/></svg>拼音</button>
       <button id="size" aria-label="切换字号"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 8 4l6 15M4.5 13h7M15 11h7m-3.5 0v8"/></svg>字号</button>
       <button id="save" aria-label="收藏本篇" aria-pressed="false" title="收藏本篇"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z"/></svg>收藏</button>
+      <button id="settings" aria-label="阅读和朗读设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>设置</button>
     </nav>
     <div id="message" role="status"></div>
     <article id="article"></article>
@@ -63,6 +66,6 @@
     <small id="object-credit"></small>
   </div>
 </aside>
-<dialog id="lightbox" aria-label="放大查看"><img id="lightbox-photo" alt=""><button id="lightbox-close" type="button" aria-label="关闭">×</button></dialog>
+<dialog id="lightbox" aria-label="放大查看"><img id="lightbox-photo" alt=""><div id="gallery"><button aria-label="上一张">‹</button><span aria-live="polite"></span><button aria-label="下一张">›</button></div><button id="lightbox-close" type="button" aria-label="关闭">×</button></dialog>
 </body>
 </html>

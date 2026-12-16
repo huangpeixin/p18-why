@@ -205,3 +205,28 @@ body:has(dialog[open]){overflow:hidden}
   #object-word{font-size:19px}
 }
 @media(max-width:360px){.bar{gap:10px}.brand{font-size:15px}.brand img{width:27px}header nav{gap:2px}#books{grid-template-columns:repeat(2,1fr)}}
+#progress{position:fixed;inset:0 0 auto;height:2px;background:#629875;transform:scaleX(0);transform-origin:left;z-index:3}
+#text,#lightbox-photo{touch-action:pan-y pinch-zoom}
+#listen,#text>p>span{-webkit-touch-callout:none}
+#text [data-sound]{cursor:help}
+.settings label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:54px;border-bottom:1px solid var(--rule)}
+.settings select,.settings input{accent-color:var(--jade);font:inherit;color:var(--jade);background:var(--paper);border:0;padding:8px;max-width:68%}
+.settings input{width:21px;height:21px}
+.settings small{display:block;margin-top:16px}
+.definition{line-height:2;white-space:pre-line}
+#repeat{padding:10px 0;color:var(--jade)}
+#gallery{display:flex;align-items:center;justify-content:center;gap:16px;position:fixed;inset:auto 0 max(8px,env(safe-area-inset-bottom));font-size:14px}
+#gallery button{width:44px;height:44px;font:28px/1 sans-serif}
+#lightbox img{max-height:calc(100dvh - 142px)}
+#lightbox-photo:not([src]){width:64vw;height:42vh;visibility:hidden}
+@media(max-width:380px){#tools{width:98vw;gap:0;padding:3px}#tools :is(button,a){font-size:11px}}
+.dark{color-scheme:dark;--paper:#172420;--ink:#e0e5da;--jade:#9edbb9;--muted:#acbdb0;--rule:#374a40}
+.dark :is(header,#tools,#object-card,#find,#query,kbd){background:#21342d;border-color:var(--rule);color:var(--ink)}
+.dark :is(header nav button,#filters button,footer,.chapter-heading,rt,#object-py,#object-note,#object-credit,article .notice,.book-loading strong){color:var(--ink)}
+.dark :is(.speaking,.object:hover,.chapter:hover,#results [aria-current],#tools [aria-pressed=true],#tools :is(button,a):hover,header nav button:hover,#filters button:hover){background:#345645;color:#f1f5e8}
+.dark .speaking{box-shadow:0 0 0 2px #345645}
+.dark #text .object{color:var(--jade);text-decoration-color:#80b49a}
+.dark #tools #listen,.dark #filters button[aria-pressed=true]{color:#132b21;background:var(--jade)}
+.dark #pictures img{mix-blend-mode:normal;filter:brightness(.78)}
+.dark :is(#object-photo-button,#lightbox img){background:#263930}
+.dark #message:not(:empty){color:var(--paper)}

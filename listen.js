@@ -13,6 +13,36 @@ const narrator=(()=>{
   silence.volume=0.02
   const media='mediaSession' in navigator?navigator.mediaSession:null
   let parts=[],position=0,active=-1,playing=false,run=0,voice
+  let deadline=0,sleepTimer,minutesLeft=0,pronouncing=false
+  const voices=()=>synth?.getVoices().filter(entry=>/^(zh[-_]CN|zh[-_]Hans|cmn)/i.test(entry.lang))||[]
+  function chooseVoice(){
+    const available=voices()
+    return available.find(entry=>entry.voiceURI===prefs.voice)||available.find(entry=>entry.localService)||available[0]
+  }
+  function setTimer(minutes){
+    clearTimeout(sleepTimer)
+    minutesLeft=minutes
+    deadline=minutes?Date.now()+minutes*60000:0
+    if(minutes)sleepTimer=setTimeout(expired,minutes*60000)
+  }
+  function expired(){
+    if(!deadline||Date.now()<deadline)return false
+    setTimer(0)
+    pause()
+    if(select('#sleep'))select('#sleep').value='0'
+    message.textContent='定时时间到，已暂停朗读。'
+    return true
+  }
+  function remember(index){
+    try{
+      const key='why-speech:'+current.key
+      if(index>0)localStorage.setItem(key,String(index))
+      else localStorage.removeItem(key)
+    }catch{}
+  }
+  function saved(){
+    try{return Number(localStorage.getItem('why-speech:'+current.key))||0}catch{return 0}
+  }
 
   function sentences(text){
     return (text.match(/[^。！？；\n]*[。！？；\n]+[”’」』）】]*|[^。！？；\n]+$/gu)||[]).flatMap(sentence=>{
@@ -29,7 +59,7 @@ const narrator=(()=>{
     if(!playing)return
     const part=parts[active]
     if(!part)return
-    const node=part.paragraph<0?document.querySelector('article h1'):document.querySelector('#text')?.children[part.paragraph]?.children[part.sentence]
+    const node=part.notice?document.querySelector('.notice'):part.paragraph<0?document.querySelector('article h1'):document.querySelector('#text')?.children[part.paragraph]?.children[part.sentence]
     if(!node)return
     node.classList.add('speaking')
     if(document.hidden)return
@@ -70,17 +100,16 @@ const narrator=(()=>{
     try{silence.currentTime=0}catch{}
   }
   function finish(){
-    playing=false
-    run++
-    parts=[]
-    position=0
-    active=-1
-    setMode('read')
-    releaseAudio()
-    clearMedia()
-    highlight()
+    remember(0)
+    const next=current.volume.articles[current.item.n]
+    const book=next?current.book:books[books.indexOf(current.book)+1]
+    if(prefs.continuous!==false&&book&&!expired()){
+      history.replaceState(null,'','#'+book.id+'/'+(next?.n||1))
+      render(true)
+    }else stop()
   }
   function fail(){
+    setTimer(0)
     playing=false
     run++
     parts=[]
@@ -102,33 +131,34 @@ const narrator=(()=>{
     setMode('paused')
     updateMedia()
     highlight()
-    keepAlive()
+    releaseAudio()
   }
   function resume(){
     if(playing||!parts.length)return
     startQueue(Math.max(0,Math.min(position,parts.length-1)))
   }
-  function stop(reset=true){
+  function stop(continuous=false){
     playing=false
+    pronouncing=false
     run++
-    try{synth.cancel()}catch{}
-    if(reset){
-      parts=[]
-      position=0
-      active=-1
-      setMode('read')
+    synth?.cancel()
+    parts=[]
+    position=0
+    active=-1
+    setMode('read')
+    if(!continuous){
+      setTimer(0)
       releaseAudio()
       clearMedia()
-      message.textContent=''
-    }else{
-      position=active>=0?active:position
-      setMode(parts.length?'paused':'read')
-      if(parts.length){updateMedia();keepAlive()}else{releaseAudio();clearMedia()}
     }
+    message.textContent=''
     highlight()
   }
   function startQueue(index){
     if(!synth||!window.SpeechSynthesisUtterance)return
+    if(expired())return
+    message.textContent=''
+    voice=chooseVoice()
     playing=true
     active=index
     position=index
@@ -141,12 +171,13 @@ const narrator=(()=>{
         const part=parts[i]
         const speech=new SpeechSynthesisUtterance(part.text)
         speech.lang='zh-CN'
-        speech.rate=.95
+        speech.rate=prefs.rate||1
         if(voice)speech.voice=voice
         speech.onstart=()=>{
-          if(session!==run)return
+          if(session!==run||expired())return
           active=i
           position=i
+          remember(i)
           highlight()
         }
         speech.onend=()=>{
@@ -163,7 +194,7 @@ const narrator=(()=>{
     }catch{fail()}
   }
   function wake(){
-    if(!playing)return
+    if(expired()||!playing)return
     if(!document.hidden)highlight()
     try{if(synth.paused)synth.resume()}catch{}
     keepAlive()
@@ -176,21 +207,53 @@ const narrator=(()=>{
   }
   document.addEventListener('visibilitychange',wake)
   window.addEventListener('focus',wake)
-  window.addEventListener('pageshow',wake)
-  button.onclick=()=>{
+  window.addEventListener('pageshow',event=>{
+    if(event.persisted&&current)enter(false)
+    wake()
+  })
+  function start(paragraph,sentence,beginning=false){
+    endPronunciation()
     if(!synth||!window.SpeechSynthesisUtterance){
       message.textContent='当前浏览器不支持朗读，请用系统浏览器打开。'
       return
     }
-    if(playing){pause();return}
-    if(parts.length){resume();return}
-    const voices=synth.getVoices().filter(entry=>/^(zh[-_]CN|zh[-_]Hans|cmn)/i.test(entry.lang))
-    voice=voices.find(entry=>entry.localService)||voices[0]
-    parts=[{text:current.item.title,paragraph:-1},...current.item.paras.flatMap((text,paragraph)=>
+    if(playing)pause()
+    const notice=document.querySelector('article .notice')?.textContent
+    parts=[{text:current.item.title,paragraph:-1},...(notice?[{text:notice,notice:true}]:[]),...current.item.paras.flatMap((text,paragraph)=>
       sentences(text).map((text,sentence)=>({text,paragraph,sentence})))].filter(part=>part.text.trim())
     if(!parts.length)return
-    message.textContent=''
-    startQueue(0)
+    const index=paragraph===undefined?(beginning?0:saved()):parts.findIndex(part=>part.paragraph===paragraph&&part.sentence===sentence)
+    startQueue(parts[index]?index:0)
   }
-  return {stop,highlight,sentences}
+  function enter(continuous){
+    if(continuous)start(undefined,undefined,true)
+    else setMode(saved()?'paused':'read')
+  }
+  function endPronunciation(){
+    if(pronouncing)synth?.cancel()
+    pronouncing=false
+  }
+  function pronounce(char){
+    if(!synth||!window.SpeechSynthesisUtterance)return
+    pause()
+    endPronunciation()
+    const speech=new SpeechSynthesisUtterance(char)
+    speech.lang='zh-CN'
+    speech.voice=chooseVoice()||null
+    speech.rate=.8
+    pronouncing=true
+    synth.speak(speech)
+  }
+  function refresh(){
+    if(playing){pause();resume()}
+  }
+  button.onclick=()=>{
+    if(!current)return
+    if(playing)pause()
+    else if(parts.length)resume()
+    else start()
+  }
+  silence.addEventListener('pause',()=>{if(playing&&silence.paused)pause()})
+  window.addEventListener('pagehide',()=>stop())
+  return {stop,highlight,sentences,start,enter,voices,pronounce,endPronunciation,refresh,setTimer,minutes:()=>minutesLeft}
 })()

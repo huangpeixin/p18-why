@@ -18,6 +18,7 @@ let activeObject=null
 let objectAnchor=0
 let photoToken=0
 const photoCache=new Map()
+let gallery=[],photoIndex=0,galleryToken=0,photoObserver
 function closeObject(){
   photoToken++
   photoButton.classList.remove('loading')
@@ -36,12 +37,17 @@ async function cachePhoto(url){
     const store=await caches.open(photoStore)
     if(await store.match(url))return
     const response=await fetch(url,{headers:{'X-Book-Download':'1'},signal:AbortSignal.timeout(30000)})
-    if(response.ok)await store.put(url,response.clone()).catch(()=>{})
+    if(response.ok)await store.put(url,response).catch(()=>{})
   }catch{}
 }
 function preloadPhoto(row){
   const url=photoUrl(row)
-  if(photoCache.has(url))return photoCache.get(url)
+  if(photoCache.has(url)){
+    const task=photoCache.get(url)
+    photoCache.delete(url)
+    photoCache.set(url,task)
+    return task
+  }
   const task=(async()=>{
     await cachePhoto(url)
     const image=new Image()
@@ -57,17 +63,33 @@ function preloadPhoto(row){
   })()
   task.catch(()=>{if(photoCache.get(url)===task)photoCache.delete(url)})
   photoCache.set(url,task)
+  if(photoCache.size>10)photoCache.delete(photoCache.keys().next().value)
   return task
 }
 function preloadArticlePhotos(){
-  const seen=new Set()
+  photoObserver?.disconnect()
+  gallery=[]
+  if(window.IntersectionObserver)photoObserver=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      if(!entry.isIntersecting||!entry.target.isConnected)continue
+      photoObserver.unobserve(entry.target)
+      preloadPhoto(objectRows[Number(entry.target.dataset.row)]).catch(()=>{})
+    }
+  },{rootMargin:'80% 0px'})
   for(const button of article.querySelectorAll('#text .object')){
-    const rowIndex=Number(button.dataset.row)
-    if(seen.has(rowIndex))continue
-    seen.add(rowIndex)
-    const row=objectRows[rowIndex]
-    if(row)preloadPhoto(row).catch(()=>{})
+    const row=objectRows[Number(button.dataset.row)]
+    if(!gallery.includes(row))gallery.push(row)
+    if(photoObserver)photoObserver.observe(button)
+    else if(gallery.length<=5)preloadPhoto(row).catch(()=>{})
   }
+  const queue=gallery.slice(),source=gallery
+  async function saveRemaining(){
+    while(source===gallery&&queue.length){
+      const url=photoUrl(queue.shift())
+      if(!photoCache.has(url))await cachePhoto(url)
+    }
+  }
+  if(!navigator.connection?.saveData)setTimeout(saveRemaining,600)
 }
 function positionObject(){
   if(!activeObject||objectCard.hidden)return
@@ -151,6 +173,7 @@ tools.addEventListener('pointerleave',()=>{
   if(!tools.classList.contains('tucked'))showTools(true)
 })
 article.addEventListener('click',event=>{
+  if(event.defaultPrevented||!current)return
   const object=event.target.closest('button.object')
   if(object){showObject(object);return}
   if(event.target.closest('a,button,details')||!window.getSelection()?.isCollapsed)return
@@ -163,10 +186,32 @@ document.addEventListener('pointerdown',event=>{
 },{passive:true})
 window.addEventListener('resize',()=>closeObject())
 photoButton.onclick=()=>{
-  if(!objectPhoto.getAttribute('src'))return
-  lightboxPhoto.src=objectPhoto.src
-  lightboxPhoto.alt=objectPhoto.alt
+  if(!activeObject||!objectPhoto.naturalWidth||photoButton.classList.contains('loading'))return
+  photoIndex=gallery.indexOf(objectRows[Number(activeObject.dataset.row)])
   lightbox.showModal()
+  movePhoto(0)
+}
+async function movePhoto(direction){
+  if(!lightbox.open||!gallery.length)return
+  const token=++galleryToken
+  photoIndex=(photoIndex+direction+gallery.length)%gallery.length
+  const row=gallery[photoIndex]
+  const label=select('#gallery span')
+  label.textContent=`${row.name}　${photoIndex+1} / ${gallery.length}`
+  for(const button of select('#gallery').querySelectorAll('button'))button.hidden=gallery.length<2
+  lightboxPhoto.removeAttribute('src')
+  lightboxPhoto.alt=row.name
+  try{
+    const image=await preloadPhoto(row)
+    if(token!==galleryToken||!lightbox.open)return
+    lightboxPhoto.src=image.src
+    if(gallery.length>1)preloadPhoto(gallery[(photoIndex+1)%gallery.length]).catch(()=>{})
+  }catch{if(token===galleryToken)label.textContent='图片暂时无法加载'}
+}
+select('#gallery button').onclick=()=>movePhoto(-1)
+select('#gallery button:last-child').onclick=()=>movePhoto(1)
+lightbox.onkeydown=event=>{
+  if(event.key==='ArrowLeft'||event.key==='ArrowRight')movePhoto(event.key==='ArrowLeft'?-1:1)
 }
 select('#lightbox-close').onclick=()=>lightbox.close()
 lightbox.onclick=event=>{
@@ -174,7 +219,7 @@ lightbox.onclick=event=>{
   const rect=lightbox.getBoundingClientRect()
   if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)lightbox.close()
 }
-lightbox.addEventListener('close',()=>lightboxPhoto.removeAttribute('src'))
+lightbox.addEventListener('close',()=>{galleryToken++;lightboxPhoto.removeAttribute('src')})
 const install=select('#install')
 const offline=select('#offline')
 let promptInstall
@@ -207,7 +252,10 @@ if(location.protocol!=='file:'&&'serviceWorker' in navigator&&window.isSecureCon
     const savedCount=Number(localStorage.getItem('why-full-v3'))
     if(savedCount){
       const store=await caches.open(photoStore)
-      if((await store.keys()).length>=savedCount)markSaved()
+      const saved=new Set((await store.keys()).map(request=>request.url))
+      const files=await offlineFiles()
+      if(files.every(file=>saved.has(new URL(file,location.href).href)))markSaved()
+      else if(navigator.onLine&&!offline.disabled)offline.click()
     }
   }).catch(()=>{})
 }
@@ -215,21 +263,25 @@ function markSaved(){
   offline.disabled=true
   offline.textContent='全书已离线保存'
 }
-offline.onclick=async()=>{
-  offline.disabled=true
-  offline.textContent='正在准备书库…'
-  try{
-    const store=await caches.open(photoStore)
+async function offlineFiles(){
     const illustrations=await data('illus')
     const photos=await data('photos')
     if(!Array.isArray(photos))throw new Error()
-    const files=['search','catalog','concepts','illus',...(Array.isArray(photos)&&photos.length?['photos']:[]),...books.map(book=>'vols/'+book.id)].map(name=>`data/${name}.js`)
+    const files=['words','search','catalog','concepts','illus','photos',...books.map(book=>'vols/'+book.id)].map(name=>`data/${name}.js`)
     for(const volume of Object.values(illustrations)){
       for(const pictures of Object.values(volume)){
         for(const picture of pictures)files.push(picture.src)
       }
     }
     for(const photo of photos||[])files.push('assets/photos/'+photo.file)
+    return files
+}
+offline.onclick=async()=>{
+  offline.disabled=true
+  offline.textContent='正在准备书库…'
+  try{
+    const store=await caches.open(photoStore)
+    const files=await offlineFiles()
     const saved=new Set((await store.keys()).map(request=>request.url))
     const pending=files.filter(file=>!saved.has(new URL(file,location.href).href))
     let completed=files.length-pending.length
@@ -308,7 +360,7 @@ async function fetchData(file){
   const script=document.createElement('script')
   let timer
   try{
-    if(!['search','catalog','illus','concepts','photos'].includes(file)&&!books.some(book=>file==='vols/'+book.id))throw new Error()
+    if(!['search','catalog','illus','concepts','photos','words'].includes(file)&&!books.some(book=>file==='vols/'+book.id))throw new Error()
     await new Promise((resolve,reject)=>{
       timer=setTimeout(reject,8000)
       script.onload=resolve
@@ -441,10 +493,14 @@ function matchObjects(text,subject){
   return ranges
 }
 function richText(text,syllables,offset){
-  if(!syllables)return escapeText(text)
+  if(!syllables&&!prefs.lookup)return escapeText(text)
   let index=offset
-  return Array.from(text,char=>/[\u4e00-\u9fff]/.test(char)?
-    `<ruby>${char}<rt>${escapeText(syllables[index++])}</rt></ruby><wbr>`:escapeText(char)).join('')
+  return Array.from(text,char=>{
+    if(!/[\u4e00-\u9fff]/.test(char))return escapeText(char)
+    const sound=escapeText(syllables?.[index++]||'')
+    const glyph=prefs.lookup?`<span data-sound="${sound}">${char}</span>`:char
+    return prefs.py?`<ruby>${glyph}<rt>${sound}</rt></ruby><wbr>`:glyph
+  }).join('')
 }
 function phonetics(text,sounds,subject,offset){
   const ranges=objectMap.size?matchObjects(text,subject):[]
@@ -473,7 +529,7 @@ function body(){
   select('#py').setAttribute('aria-pressed',prefs.py)
   select('#text').innerHTML=item.paras.map((text,index)=>{
     let offset=0
-    const sounds=prefs.py&&item.py[index]?.split(' ')
+    const sounds=(prefs.py||prefs.lookup)?item.py[index]?.split(' '):null
     const lines=narrator.sentences(text).map(sentence=>{
       const html=phonetics(sentence,sounds,current.book.subject,offset)
       offset+=countHan(sentence)
@@ -495,8 +551,8 @@ select('#save').onclick=()=>{
   else prefs.saved[current.key]=prefs.recent
   saveState()
 }
-select('#size').onclick=()=>{prefs.size=(prefs.size+1)%sizes.length;setSize();persist()}
-select('#py').onclick=()=>{prefs.py=!prefs.py;body();persist()}
+select('#size').onclick=()=>reading.reflow(()=>{prefs.size=(prefs.size+1)%sizes.length;setSize()})
+select('#py').onclick=()=>reading.reflow(()=>{prefs.py=!prefs.py;body()})
 select('#toc').onclick=()=>showDialog(nameOf(current.book),current.volume.articles.map(item=>
   `<a class="chapter" href="#${current.book.id}/${item.n}"${item.n===current.item.n?' aria-current="page"':''}><span>${item.n}</span>${escapeText(item.title)}</a>`).join(''))
 async function extras(token,book,item){
@@ -538,8 +594,12 @@ function openBook(book,fromShelf,origin){
   }
   return new Promise(resolve=>setTimeout(resolve,1080))
 }
-async function render(){
-  narrator.stop()
+async function render(continuous=false){
+  reading.leave()
+  photoObserver?.disconnect()
+  gallery=[]
+  narrator.stop(continuous)
+  current=null
   closeObject()
   if(lightbox.open)lightbox.close()
   const token=++renderToken
@@ -575,11 +635,13 @@ async function render(){
     const key=`${id}/${item.n}`
     current={volume,book,item,key}
     prefs.recent={key,name:nameOf(book),title:item.title}
+    if(prefs.saved[key])prefs.saved[key]=prefs.recent
     document.title=item.title+' · 十万个为什么'
     tools.hidden=false
     showTools(true)
+    const notice=reading.notice(book,item)
     article.innerHTML=`<div class="chapter-heading" style="--color:${book.color}"><svg aria-hidden="true" viewBox="0 0 100 100">${drawings[book.subject]}</svg>${nameOf(book)}<span>第 ${item.n} 篇</span></div>
-      <h1>${escapeText(item.title)}</h1>${book.subject==='医学'?'<small class="notice">旧版医学知识，请勿据此用药或治疗。</small>':''}<div id="text"></div><div id="pictures"></div><div id="notes"></div>`
+      <h1>${escapeText(item.title)}</h1>${notice?`<small class="notice">${escapeText(notice)}</small>`:''}<div id="text"></div><div id="pictures"></div><div id="notes"></div>`
     body()
     if(fromShelf&&article.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
       article.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'})
@@ -591,16 +653,22 @@ async function render(){
     select('#pager').innerHTML=`${item.n>1?`<a href="#${id}/${item.n-1}">← 上一篇</a>`:'<span></span>'}
       <a href="#home">回书架</a>${item.n<volume.articles.length?`<a href="#${id}/${item.n+1}">下一篇 →</a>`:'<span></span>'}`
     extras(token,book,item)
+    reading.enter(continuous)
+    narrator.enter(continuous)
   }catch(error){
     if(token!==renderToken)return
+    narrator.stop()
+    current=null
+    tools.hidden=true
     article.textContent=error.message+'　'
     const retry=document.createElement('button')
     retry.textContent='重新加载'
-    retry.onclick=render
+    retry.onclick=()=>render()
     article.append(retry)
   }
 }
-window.onhashchange=render
+window.onhashchange=()=>render()
+reading.init()
 shelf()
 render()
 if(!select('#home').hidden&&!navigator.connection?.saveData){
