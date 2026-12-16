@@ -1,4 +1,4 @@
-const shell='p18-why-shell-v7'
+const shell='p18-why-shell-v8'
 const reading='p18-why-reading-v2'
 const assets=['./','index.html','style.css','app.js','listen.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png']
 const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))

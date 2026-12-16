@@ -6,19 +6,68 @@ const article = select('#article')
 const tools = select('#tools')
 const objectCard = select('#object-card')
 const objectPhoto = select('#object-photo')
+const photoButton = select('#object-photo-button')
 const lightbox = select('#lightbox')
 const lightboxPhoto = select('#lightbox-photo')
+const photoStore = 'p18-why-reading-v2'
 let scrollAnchor=0
 let dismissTimer
 let objectRows=[]
 let objectMap=new Map()
 let activeObject=null
 let objectAnchor=0
+let photoToken=0
+const photoCache=new Map()
 function closeObject(){
+  photoToken++
+  photoButton.classList.remove('loading')
+  objectPhoto.removeAttribute('src')
   if(objectCard.hidden)return
   objectCard.hidden=true
   objectCard.classList.remove('show')
   activeObject=null
+}
+function photoUrl(row){
+  return new URL('./assets/photos/'+row.file,location.href).href
+}
+async function cachePhoto(url){
+  if(!('caches' in window))return
+  try{
+    const store=await caches.open(photoStore)
+    if(await store.match(url))return
+    const response=await fetch(url,{headers:{'X-Book-Download':'1'},signal:AbortSignal.timeout(30000)})
+    if(response.ok)await store.put(url,response.clone()).catch(()=>{})
+  }catch{}
+}
+function preloadPhoto(row){
+  const url=photoUrl(row)
+  if(photoCache.has(url))return photoCache.get(url)
+  const task=(async()=>{
+    await cachePhoto(url)
+    const image=new Image()
+    image.decoding='async'
+    await new Promise((resolve,reject)=>{
+      image.onload=resolve
+      image.onerror=reject
+      image.src=url
+      if(image.complete&&image.naturalWidth)resolve()
+    })
+    if(image.decode)await image.decode().catch(()=>{})
+    return image
+  })()
+  task.catch(()=>{if(photoCache.get(url)===task)photoCache.delete(url)})
+  photoCache.set(url,task)
+  return task
+}
+function preloadArticlePhotos(){
+  const seen=new Set()
+  for(const button of article.querySelectorAll('#text .object')){
+    const rowIndex=Number(button.dataset.row)
+    if(seen.has(rowIndex))continue
+    seen.add(rowIndex)
+    const row=objectRows[rowIndex]
+    if(row)preloadPhoto(row).catch(()=>{})
+  }
 }
 function positionObject(){
   if(!activeObject||objectCard.hidden)return
@@ -36,15 +85,17 @@ function positionObject(){
   objectCard.style.left=Math.round(left)+'px'
   objectCard.style.top=Math.round(top)+'px'
 }
-function showObject(button){
+async function showObject(button){
   const row=objectRows[Number(button.dataset.row)]
   if(!row)return
   const word=button.dataset.word
   const form=(row.forms||[]).find(([text])=>text===word)||(row.forms||[])[0]||[row.name,'']
+  const token=++photoToken
   activeObject=button
-  objectPhoto.src='./assets/photos/'+row.file
+  photoButton.classList.add('loading')
+  objectPhoto.removeAttribute('src')
   objectPhoto.alt=word
-  select('#object-photo-button').setAttribute('aria-label','放大查看'+word)
+  photoButton.setAttribute('aria-label','放大查看'+word)
   select('#object-word').textContent=word
   select('#object-py').textContent=form[1]||''
   select('#object-note').textContent=row.note
@@ -66,6 +117,17 @@ function showObject(button){
   positionObject()
   requestAnimationFrame(()=>{if(activeObject===button)objectCard.classList.add('show')})
   if(!tools.hidden)showTools(false)
+  try{
+    await preloadPhoto(row)
+    if(token!==photoToken||activeObject!==button)return
+    const reveal=()=>{if(token===photoToken)photoButton.classList.remove('loading')}
+    objectPhoto.onload=reveal
+    objectPhoto.onerror=reveal
+    objectPhoto.src=photoUrl(row)
+    if(objectPhoto.complete&&objectPhoto.naturalWidth)reveal()
+  }catch{
+    if(token===photoToken)photoButton.classList.remove('loading')
+  }
 }
 function showTools(visible){
   clearTimeout(dismissTimer)
@@ -100,7 +162,8 @@ document.addEventListener('pointerdown',event=>{
   closeObject()
 },{passive:true})
 window.addEventListener('resize',()=>closeObject())
-select('#object-photo-button').onclick=()=>{
+photoButton.onclick=()=>{
+  if(!objectPhoto.getAttribute('src'))return
   lightboxPhoto.src=objectPhoto.src
   lightboxPhoto.alt=objectPhoto.alt
   lightbox.showModal()
@@ -143,7 +206,7 @@ if(location.protocol!=='file:'&&'serviceWorker' in navigator&&window.isSecureCon
     offline.hidden=false
     const savedCount=Number(localStorage.getItem('why-full-v3'))
     if(savedCount){
-      const store=await caches.open('p18-why-reading-v2')
+      const store=await caches.open(photoStore)
       if((await store.keys()).length>=savedCount)markSaved()
     }
   }).catch(()=>{})
@@ -156,7 +219,7 @@ offline.onclick=async()=>{
   offline.disabled=true
   offline.textContent='正在准备书库…'
   try{
-    const store=await caches.open('p18-why-reading-v2')
+    const store=await caches.open(photoStore)
     const illustrations=await data('illus')
     const photos=await data('photos')
     if(!Array.isArray(photos))throw new Error()
@@ -411,6 +474,7 @@ function body(){
   select('#py').setAttribute('aria-pressed',prefs.py)
   select('#text').innerHTML=item.paras.map((text,index)=>`<p>${phonetics(text,item.py[index],current.book.subject)}</p>`).join('')
   narrator.highlight()
+  preloadArticlePhotos()
 }
 function saveState(){
   const saved=!!prefs.saved[current.key]

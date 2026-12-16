@@ -81,7 +81,8 @@ article img{display:block;margin:24px auto;max-width:100%;max-height:65vh;mix-bl
   opacity:0;transform:translateY(5px) scale(.985);transition:opacity .16s ease,transform .16s ease}
 #object-card.show{opacity:1;transform:none}
 #object-photo-button{display:block;width:100%;height:184px;padding:0;background:#eef0e5;overflow:hidden;cursor:zoom-in}
-#object-photo-button img{display:block;width:100%;height:100%;margin:0;max-width:none;max-height:none;object-fit:contain;mix-blend-mode:normal;transition:transform .25s ease}
+#object-photo-button img{display:block;width:100%;height:100%;margin:0;max-width:none;max-height:none;object-fit:contain;mix-blend-mode:normal;opacity:1;transition:transform .25s ease,opacity .12s ease}
+#object-photo-button.loading img{opacity:0}
 @media(hover:hover){#object-photo-button:hover img{transform:scale(1.035)}}
 .object-copy{padding:12px 15px 12px}
 .object-title{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
