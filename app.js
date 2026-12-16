@@ -344,10 +344,75 @@ function persist(){
   }
 }
 let current, searchToken=0, renderToken=0
+function validateVolume(id,volume){
+  if(volume?.meta?.id!==id||!Array.isArray(volume.articles)||!volume.articles.length||
+    !volume.articles.every((item,index)=>item?.n===index+1&&typeof item.title==='string'&&
+      Array.isArray(item.paras)&&Array.isArray(item.py)&&Array.isArray(item.links)&&Array.isArray(item.progress))){
+    throw new Error('分册数据不完整')
+  }
+  return volume
+}
+async function loadVolume(file){
+  const id=prefix+file.slice(5)
+  const url=new URL(`./data/${file}.js`,location.href)
+  const assignment=`window.SWHY_VOL[${JSON.stringify(id)}]=`
+  async function parse(response){
+    if(!response.ok)throw new Error(`HTTP ${response.status}`)
+    const text=await response.text()
+    if(!text.startsWith(assignment))throw new Error('分册格式有误')
+    return {text,volume:validateVolume(id,JSON.parse(text.slice(assignment.length).trimEnd().replace(/;$/,'')))}
+  }
+  async function local(){
+    const store=await caches.open(photoStore)
+    const saved=await store.match(url)
+    if(saved)return parse(saved)
+  }
+  async function save(text){
+    const store=await caches.open(photoStore)
+    await store.put(url,new Response(text,{headers:{'Content-Type':'text/javascript; charset=utf-8'}}))
+  }
+  if('caches' in window){
+    const saved=await Promise.race([local().catch(()=>null),new Promise(resolve=>setTimeout(resolve,1500))])
+    if(saved)return saved.volume
+  }
+  const controller=new AbortController()
+  const deadline=setTimeout(()=>controller.abort(),35000)
+  let retryTimer
+  async function download(retry){
+    const target=new URL(url)
+    if(retry)target.searchParams.set('retry',Date.now())
+    const response=await fetch(target,{signal:controller.signal,cache:'no-store',headers:{'X-Book-Download':'1'}})
+    return parse(response)
+  }
+  try{
+    const first=download(false)
+    const second=new Promise((resolve,reject)=>{
+      const retry=()=>{
+        retryTimer=null
+        if(!navigator.onLine||controller.signal.aborted){reject();return}
+        resolve(download(true))
+      }
+      retryTimer=setTimeout(retry,12000)
+      first.catch(()=>{if(retryTimer){clearTimeout(retryTimer);retryTimer=setTimeout(retry,400)}})
+    })
+    const {text,volume}=await Promise.any([first,second])
+    if('caches' in window)save(text).catch(()=>{})
+    return volume
+  }catch(error){
+    if(!navigator.onLine)throw new Error('这本书还没保存到本机，联网后会自动打开。')
+    if(error.errors?.every(reason=>reason instanceof TypeError))throw new TypeError('暂时连不上书架，请检查网络。')
+    throw new Error(controller.signal.aborted?'连接超时，请再试一次。':'这本书暂时没能打开，请重试。')
+  }finally{
+    clearTimeout(deadline)
+    clearTimeout(retryTimer)
+    retryTimer=null
+    controller.abort()
+  }
+}
 function decodeBook(file){
   const payload=file.startsWith('vols/')?window.SWHY_VOL[prefix+file.slice(5)]:window['SWHY_'+file.toUpperCase()]
   if(!payload)throw new Error('书库文件不完整')
-  if(file.startsWith('vols/')&&(!payload?.articles?.length||payload.meta?.id!==prefix+file.slice(5)))throw new Error('分册数据不完整')
+  if(file.startsWith('vols/'))return validateVolume(prefix+file.slice(5),payload)
   if(file!=='search')return payload
   const positions=new Map()
   return payload.map(([id,page,title,text])=>{
@@ -357,12 +422,13 @@ function decodeBook(file){
   })
 }
 async function fetchData(file){
+  if(file.startsWith('vols/')&&books.some(book=>file==='vols/'+book.id)&&location.protocol!=='file:')return loadVolume(file)
   const script=document.createElement('script')
   let timer
   try{
     if(!['search','catalog','illus','concepts','photos','words'].includes(file)&&!books.some(book=>file==='vols/'+book.id))throw new Error()
     await new Promise((resolve,reject)=>{
-      timer=setTimeout(reject,8000)
+      timer=setTimeout(reject,30000)
       script.onload=resolve
       script.onerror=reject
       script.src=`./data/${file}.js`
@@ -370,8 +436,7 @@ async function fetchData(file){
     })
     return decodeBook(file)
   }catch{
-    cache.delete(file)
-    throw new Error('未能读取书稿，请检查书库文件。')
+    throw new Error(location.protocol==='file:'?'请解压完整书库后再打开。':'内容暂时无法加载，请稍后重试。')
   }finally{
     clearTimeout(timer)
     script.remove()
@@ -594,7 +659,8 @@ function openBook(book,fromShelf,origin){
   }
   return new Promise(resolve=>setTimeout(resolve,1080))
 }
-async function render(continuous=false){
+async function render(continuous=false,canRetry=true){
+  article.classList.remove('load-error')
   reading.leave()
   photoObserver?.disconnect()
   gallery=[]
@@ -627,10 +693,17 @@ async function render(continuous=false){
   }
   tools.hidden=true
   select('#pager').innerHTML='<a href="#home">← 回书架</a>'
+  const slow=setTimeout(()=>{
+    if(token===renderToken&&select('.book-loading small'))select('.book-loading small').textContent='还在下载，请稍候…'
+  },4500)
   try{
-    const [volume,photos]=await Promise.all([data('vols/'+id),data('photos').catch(()=>[]),openBook(book,fromShelf,origin)])
+    if(!objectRows.length)data('photos').then(photos=>{
+      if(token!==renderToken)return
+      indexPhotos(photos)
+      if(current&&select('#text'))reading.reflow(body)
+    }).catch(()=>{})
+    const [volume]=await Promise.all([data('vols/'+id),openBook(book,fromShelf,origin)])
     if(token!==renderToken)return
-    indexPhotos(photos)
     const item=volume.articles[Number(value)-1]||volume.articles[0]
     const key=`${id}/${item.n}`
     current={volume,book,item,key}
@@ -660,13 +733,22 @@ async function render(continuous=false){
     narrator.stop()
     current=null
     tools.hidden=true
-    article.textContent=error.message+'　'
+    article.classList.add('load-error')
+    article.textContent=error.message
     const retry=document.createElement('button')
     retry.textContent='重新加载'
     retry.onclick=()=>render()
     article.append(retry)
+    if(canRetry&&error instanceof TypeError)setTimeout(()=>{
+      if(token===renderToken&&navigator.onLine)render(false,false)
+    },4000)
+  }finally{
+    clearTimeout(slow)
   }
 }
+window.addEventListener('online',()=>{
+  if(article.classList.contains('load-error')&&!select('#reader').hidden)render()
+})
 window.onhashchange=()=>render()
 reading.init()
 shelf()
