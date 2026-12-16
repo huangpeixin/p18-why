@@ -337,7 +337,7 @@ function shelf(subject='全部'){
   select('#books').innerHTML=books.filter(book=>subject==='全部'||subject===book.subject).map(book=>`
     <a class="book" href="#${book.id}/1" aria-label="${nameOf(book)}">
       <div class="cover" style="--color:${book.color}" aria-hidden="true">
-        <span>十万个为什么</span><svg viewBox="0 0 100 100">${drawings[book.subject]}</svg><b>${book.subject}${book.part?'·'+book.part:''}</b>
+        <span>十万个为什么</span><svg viewBox="0 0 100 100">${drawings[book.subject]}</svg><b>${book.subject}${book.part?`<small>${book.part}</small>`:''}</b>
       </div>
     </a>`).join('')
   for(const button of select('#filters').children)button.setAttribute('aria-pressed',button.textContent===subject)
@@ -531,7 +531,12 @@ async function render(){
   }
   tools.hidden=true
   select('#pager').innerHTML='<a href="#home">← 回书架</a>'
-  article.textContent=`正在加载《${nameOf(book)}》…`
+  article.innerHTML=`<div class="book-loading" role="status" aria-live="polite" style="--color:${book.color}">
+    <span class="loading-mark" aria-hidden="true"><svg viewBox="0 0 100 100">${drawings[book.subject]}</svg></span>
+    <strong>${nameOf(book)}</strong>
+    <p>正在加载…</p>
+    <span class="loading-line" aria-hidden="true"></span>
+  </div>`
   try{
     const [volume,photos]=await Promise.all([data('vols/'+id),data('photos').catch(()=>[])])
     if(token!==renderToken)return
