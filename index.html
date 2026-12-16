@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#f8f6ec">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="十万个为什么">
 <title>十万个为什么 · 少年科学书架</title>
 <link rel="icon" href="mark.svg">
 <link rel="manifest" href="manifest.webmanifest">
@@ -15,7 +17,7 @@
 <body>
 <header><div class="bar">
   <a class="brand" href="#home"><img src="mark.svg" alt="">少年科学书架</a>
-  <nav><button id="saved">收藏</button></nav>
+  <nav><button id="saved">收藏</button><button id="install" hidden>安装</button></nav>
   <button id="find" aria-label="搜索全书"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>搜索全书</span><kbd>/</kbd></button>
 </div></header>
 <main>
@@ -47,7 +49,7 @@
   </section>
   <noscript>请开启 JavaScript 阅读电子书。</noscript>
 </main>
-<footer><span>少年儿童出版社 · 1980 年代版</span><button id="install">添加到桌面</button></footer>
+<footer><span>少年儿童出版社 · 1980 年代版</span><button id="offline" aria-live="polite" hidden>离线保存全书（约 74 MB）</button></footer>
 <dialog aria-labelledby="heading">
   <div class="dialog-top"><h2 id="heading"></h2><button id="close" aria-label="关闭">×</button></div>
   <input id="query" type="search" placeholder="输入题目或正文关键词" aria-label="搜索关键词" autocomplete="off">

@@ -40,7 +40,9 @@ h2{font-size:25px;letter-spacing:.06em}
 .cover svg{width:68%;height:49%;margin:4% 0;stroke-width:1.3}
 .book:hover .cover{transform:translateY(-5px) rotate(-1deg)}
 footer{margin-top:60px;padding:24px 0 32px;border-top:1px solid var(--rule);justify-content:space-between;color:var(--muted);font-size:13px;gap:12px;flex-wrap:wrap}
-footer a,#pager a,article a,#install{color:var(--jade)}
+footer a,#pager a,article a,#install,#offline{color:var(--jade)}
+#install,#offline{min-height:44px}
+#offline:disabled{cursor:default;color:var(--muted)}
 body:has(#reader:not([hidden])) footer{display:none}
 @media(display-mode:standalone){#install{display:none}}
 #reader{max-width:700px;margin:auto;padding-bottom:calc(124px + env(safe-area-inset-bottom))}
@@ -113,4 +115,4 @@ body:has(dialog[open]){overflow:hidden}
   .hero h1{font-size:10vw;margin:6px 0}.actions{justify-content:center;margin-top:20px}
   #recent{width:100%}.caption{justify-content:center}.caption small{display:none}.bar{gap:16px}nav{gap:12px}
 }
-@media(max-width:360px){.bar{gap:10px}.brand{font-size:15px}#books{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:360px){.bar{gap:10px}.brand{font-size:15px}header nav{gap:12px}#books{grid-template-columns:repeat(2,1fr)}}

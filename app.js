@@ -31,6 +31,7 @@ article.addEventListener('click',event=>{
   showTools(tools.classList.contains('tucked'))
 })
 const install=select('#install')
+const offline=select('#offline')
 let promptInstall
 window.addEventListener('beforeinstallprompt',event=>{
   event.preventDefault()
@@ -41,15 +42,71 @@ install.onclick=async()=>{
   if(promptInstall){
     const request=promptInstall
     promptInstall=null
-    await request.prompt()
-    return
+    try{
+      const choice=await request.prompt()
+      if(choice?.outcome==='accepted')install.hidden=true
+      return
+    }catch{}
   }
-  showDialog('添加到桌面',/iPhone|iPad|Macintosh/.test(navigator.userAgent)?
-    '用 Safari 打开，点「分享」，再选「添加到主屏幕」或「添加到程序坞」。':
-    '在浏览器菜单里选择「安装应用」或「添加到主屏幕」。')
+  const appleMobile=/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1
+  showDialog('安装十万个为什么',appleMobile?
+    '用 Safari 打开书架，轻点「分享」，选择「添加到主屏幕」，再点「添加」。':
+    '在浏览器菜单中选择「安装应用」或「添加到主屏幕」。Mac 上的 Safari 可选择「文件」里的「添加到程序坞」。')
 }
-if(location.protocol==='file:')install.hidden=true
-else if('serviceWorker' in navigator&&window.isSecureContext)navigator.serviceWorker.register('./sw.js').catch(()=>{})
+if(location.protocol!=='file:'&&'serviceWorker' in navigator&&window.isSecureContext){
+  install.hidden=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches
+  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(async()=>{
+    if(!('caches' in window))return
+    await navigator.serviceWorker.ready
+    offline.hidden=false
+    const savedCount=Number(localStorage.getItem('why-full-v2'))
+    if(savedCount){
+      const store=await caches.open('p18-why-reading-v2')
+      if((await store.keys()).length>=savedCount)markSaved()
+    }
+  }).catch(()=>{})
+}
+function markSaved(){
+  offline.disabled=true
+  offline.textContent='全书已离线保存'
+}
+offline.onclick=async()=>{
+  offline.disabled=true
+  offline.textContent='正在准备书库…'
+  try{
+    const store=await caches.open('p18-why-reading-v2')
+    const illustrations=await data('illus')
+    const files=['search','catalog','concepts','illus',...books.map(book=>'vols/'+book.id)].map(name=>`data/${name}.js`)
+    for(const volume of Object.values(illustrations)){
+      for(const pictures of Object.values(volume)){
+        for(const picture of pictures)files.push(picture.src)
+      }
+    }
+    const saved=new Set((await store.keys()).map(request=>request.url))
+    const pending=files.filter(file=>!saved.has(new URL(file,location.href).href))
+    let completed=files.length-pending.length
+    let failed=false
+    async function download(){
+      while(pending.length&&!failed){
+        const file=pending.shift()
+        try{
+          const response=await fetch(file,{headers:{'X-Book-Download':'1'},signal:AbortSignal.timeout(30000)})
+          if(!response.ok)throw new Error()
+          await store.put(file,response)
+          completed++
+          offline.textContent=`正在保存 ${Math.floor(100*completed/files.length)}%`
+        }catch{failed=true}
+      }
+    }
+    await Promise.all(Array.from({length:6},download))
+    if(failed)throw new Error()
+    markSaved()
+    try{localStorage.setItem('why-full-v2',String(files.length))}catch{}
+  }catch{
+    offline.disabled=false
+    offline.textContent='保存中断，检查网络和空间后点此继续'
+  }
+}
 window.SWHY_VOL={}
 const prefix = '《十万个为什么》'
 const palette = {

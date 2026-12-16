@@ -1,4 +1,4 @@
-const shell='p18-why-shell-v5'
+const shell='p18-why-shell-v6'
 const reading='p18-why-reading-v2'
 const assets=['./','index.html','style.css','app.js','listen.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png']
 const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))
@@ -23,7 +23,7 @@ async function read(request){
 }
 self.addEventListener('fetch',event=>{
   const request=event.request
-  if(request.method!=='GET')return
+  if(request.method!=='GET'||request.headers.has('X-Book-Download'))return
   const url=new URL(request.url)
   url.search=''
   url.hash=''

@@ -3,6 +3,8 @@
   "name": "十万个为什么",
   "short_name": "十万个为什么",
   "lang": "zh-CN",
+  "description": "十万个为什么少年科学书架，支持拼音、朗读与离线阅读。",
+  "categories": ["books", "education"],
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
