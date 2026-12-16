@@ -49,11 +49,20 @@
   </section>
   <noscript>请开启 JavaScript 阅读电子书。</noscript>
 </main>
-<footer><span>少年儿童出版社 · 1980 年代版</span><button id="offline" aria-live="polite" hidden>离线保存全书（约 74 MB）</button></footer>
+<footer><span>少年儿童出版社 · 1980 年代版</span><button id="offline" aria-live="polite" hidden>离线保存全书（约 94 MB）</button></footer>
 <dialog aria-labelledby="heading">
   <div class="dialog-top"><h2 id="heading"></h2><button id="close" aria-label="关闭">×</button></div>
   <input id="query" type="search" placeholder="输入题目或正文关键词" aria-label="搜索关键词" autocomplete="off">
   <div id="results"></div>
 </dialog>
+<aside id="object-card" role="dialog" aria-labelledby="object-word" hidden>
+  <button id="object-photo-button" type="button" aria-label="放大查看图片"><img id="object-photo" alt=""></button>
+  <div class="object-copy">
+    <div class="object-title"><strong id="object-word"></strong><span id="object-py"></span></div>
+    <p id="object-note"></p>
+    <small id="object-credit"></small>
+  </div>
+</aside>
+<dialog id="lightbox" aria-label="放大查看"><img id="lightbox-photo" alt=""><button id="lightbox-close" type="button" aria-label="关闭">×</button></dialog>
 </body>
 </html>

@@ -62,7 +62,7 @@ body:has(#reader:not([hidden])) footer{display:none}
 .chapter-heading{display:flex;align-items:center;gap:10px;color:var(--color);font-size:14px}
 .chapter-heading svg{width:38px;height:38px;stroke-width:2.8}
 .chapter-heading span{color:var(--muted);border-left:1px solid var(--rule);padding-left:12px;line-height:1}
-@media(prefers-reduced-motion:reduce){#tools{transition:none}}
+@media(prefers-reduced-motion:reduce){#tools,#object-card,#object-photo-button img{transition:none}}
 article{padding:64px 0 28px}
 .speaking{background:#e0ebd5;box-shadow:0 0 0 5px #e0ebd5;border-radius:4px}
 article .notice{display:block;margin-top:12px;color:#935130}
@@ -71,7 +71,29 @@ article h1{font-size:clamp(27px,4vw,38px);margin:.35em 0 1em;line-height:1.5}
 article p{font:var(--size,21px)/2 var(--serif);text-indent:2em;text-align:justify;margin:.85em 0;overflow-wrap:anywhere}
 .phonetic p{line-height:2.35}
 rt{font:.48em/1.2 Arial;color:#435f53}
+.object{display:inline-block;max-width:100%;margin:0 -.02em;padding:0 .02em;color:inherit;font:inherit;line-height:inherit;letter-spacing:inherit;text-align:inherit;text-indent:0;white-space:nowrap;
+  text-decoration:underline dotted #86a092;text-decoration-thickness:1px;text-underline-offset:.16em;border-radius:3px;transition:color .15s,background-color .15s,text-decoration-color .15s}
+.object:hover{color:#0f4d3a;background:#edf2e5;text-decoration-color:#2f7059}
+.object:active{background:#dfeada}
 article img{display:block;margin:24px auto;max-width:100%;max-height:65vh;mix-blend-mode:multiply}
+#object-card{position:fixed;z-index:4;width:min(284px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;
+  background:#fffdf6;border:1px solid #d5dccb;border-radius:16px;box-shadow:0 16px 46px #1732282b,0 2px 8px #17322812;
+  opacity:0;transform:translateY(5px) scale(.985);transition:opacity .16s ease,transform .16s ease}
+#object-card.show{opacity:1;transform:none}
+#object-photo-button{display:block;width:100%;height:184px;padding:0;background:#eef0e5;overflow:hidden;cursor:zoom-in}
+#object-photo-button img{display:block;width:100%;height:100%;margin:0;max-width:none;max-height:none;object-fit:contain;mix-blend-mode:normal;transition:transform .25s ease}
+@media(hover:hover){#object-photo-button:hover img{transform:scale(1.035)}}
+.object-copy{padding:12px 15px 12px}
+.object-title{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+#object-word{font:bold 20px/1.35 var(--serif);letter-spacing:.04em;color:var(--ink)}
+#object-py{font:12px/1.4 Arial,sans-serif;color:var(--muted);letter-spacing:.02em}
+#object-note{margin-top:5px;font-size:14px;line-height:1.7;color:#2d443a;text-align:left}
+#object-credit{display:block;margin-top:9px;font-size:11px;line-height:1.55;color:#7c887e;overflow-wrap:anywhere;unicode-bidi:plaintext}
+#object-credit a{color:inherit;text-decoration:underline dotted #aab5a9;text-underline-offset:2px}
+#lightbox{position:fixed;inset:0;margin:auto;width:fit-content;height:fit-content;max-width:none;max-height:none;padding:0;background:transparent;border-radius:0;box-shadow:none;overflow:visible;color:#fff}
+#lightbox::backdrop{background:#0c1d18e8;backdrop-filter:blur(2px)}
+#lightbox img{display:block;width:auto;height:auto;max-width:min(92vw,920px);max-height:86dvh;border-radius:14px;background:#fff;box-shadow:0 24px 80px #0009;mix-blend-mode:normal}
+#lightbox-close{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:50%;background:#ffffff26;color:#fff;font-size:28px;line-height:1;backdrop-filter:blur(8px)}
 details{padding:15px 0;border-top:1px solid var(--rule)}
 details a{display:block;padding:8px 0}
 #text{margin-bottom:40px}
@@ -114,5 +136,11 @@ body:has(dialog[open]){overflow:hidden}
   .hero{padding:26px 0 40px;flex-direction:column-reverse;text-align:center}.hero-art{position:static;width:63%;max-width:245px;margin-bottom:16px}
   .hero h1{font-size:10vw;margin:6px 0}.actions{justify-content:center;margin-top:20px}
   #recent{width:100%}.caption{justify-content:center}.caption small{display:none}.bar{gap:16px}nav{gap:12px}
+}
+@media(max-width:520px){
+  #object-card{width:min(274px,calc(100vw - 20px));border-radius:14px}
+  #object-photo-button{height:154px}
+  .object-copy{padding:10px 13px 11px}
+  #object-word{font-size:19px}
 }
 @media(max-width:360px){.bar{gap:10px}.brand{font-size:15px}header nav{gap:12px}#books{grid-template-columns:repeat(2,1fr)}}

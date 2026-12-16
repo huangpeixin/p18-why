@@ -4,8 +4,69 @@ const results = select('#results')
 const query = select('#query')
 const article = select('#article')
 const tools = select('#tools')
+const objectCard = select('#object-card')
+const objectPhoto = select('#object-photo')
+const lightbox = select('#lightbox')
+const lightboxPhoto = select('#lightbox-photo')
 let scrollAnchor=0
 let dismissTimer
+let objectRows=[]
+let objectMap=new Map()
+let activeObject=null
+let objectAnchor=0
+function closeObject(){
+  if(objectCard.hidden)return
+  objectCard.hidden=true
+  objectCard.classList.remove('show')
+  activeObject=null
+}
+function positionObject(){
+  if(!activeObject||objectCard.hidden)return
+  const rect=activeObject.getBoundingClientRect()
+  const width=objectCard.offsetWidth
+  const height=objectCard.offsetHeight
+  const margin=12
+  const gap=10
+  const left=Math.max(margin,Math.min(rect.left+rect.width/2-width/2,innerWidth-width-margin))
+  let top=rect.bottom+gap
+  if(top+height>innerHeight-margin){
+    const above=rect.top-gap-height
+    top=above>=margin?above:Math.max(margin,innerHeight-height-margin)
+  }
+  objectCard.style.left=Math.round(left)+'px'
+  objectCard.style.top=Math.round(top)+'px'
+}
+function showObject(button){
+  const row=objectRows[Number(button.dataset.row)]
+  if(!row)return
+  const word=button.dataset.word
+  const form=(row.forms||[]).find(([text])=>text===word)||(row.forms||[])[0]||[row.name,'']
+  activeObject=button
+  objectPhoto.src='./assets/photos/'+row.file
+  objectPhoto.alt=word
+  select('#object-photo-button').setAttribute('aria-label','放大查看'+word)
+  select('#object-word').textContent=word
+  select('#object-py').textContent=form[1]||''
+  select('#object-note').textContent=row.note
+  const credit=select('#object-credit')
+  credit.textContent=''
+  const label=`图：${row.author||'Wikimedia Commons'} · ${row.license||''}`
+  if(/^https?:\/\//.test(row.source||'')){
+    const link=document.createElement('a')
+    link.href=row.source
+    link.target='_blank'
+    link.rel='noopener'
+    link.textContent=label
+    link.title='查看图片来源'
+    credit.append(link)
+  }else credit.textContent=label
+  objectCard.hidden=false
+  objectCard.classList.remove('show')
+  objectAnchor=window.scrollY
+  positionObject()
+  requestAnimationFrame(()=>{if(activeObject===button)objectCard.classList.add('show')})
+  if(!tools.hidden)showTools(false)
+}
 function showTools(visible){
   clearTimeout(dismissTimer)
   tools.classList.toggle('tucked',!visible)
@@ -15,6 +76,7 @@ function showTools(visible){
   },5000)
 }
 window.addEventListener('scroll',()=>{
+  if(!objectCard.hidden&&Math.abs(window.scrollY-objectAnchor)>6)closeObject()
   if(tools.hidden||dialog.open||tools.matches(':has(:focus-visible)'))return
   const position=Math.max(0,Math.min(window.scrollY,document.documentElement.scrollHeight-innerHeight))
   const delta=position-scrollAnchor
@@ -27,9 +89,29 @@ tools.addEventListener('pointerleave',()=>{
   if(!tools.classList.contains('tucked'))showTools(true)
 })
 article.addEventListener('click',event=>{
+  const object=event.target.closest('button.object')
+  if(object){showObject(object);return}
   if(event.target.closest('a,button,details')||!window.getSelection()?.isCollapsed)return
   showTools(tools.classList.contains('tucked'))
 })
+document.addEventListener('pointerdown',event=>{
+  if(objectCard.hidden)return
+  if(event.target.closest('#object-card,button.object'))return
+  closeObject()
+},{passive:true})
+window.addEventListener('resize',()=>closeObject())
+select('#object-photo-button').onclick=()=>{
+  lightboxPhoto.src=objectPhoto.src
+  lightboxPhoto.alt=objectPhoto.alt
+  lightbox.showModal()
+}
+select('#lightbox-close').onclick=()=>lightbox.close()
+lightbox.onclick=event=>{
+  if(event.target!==lightbox)return
+  const rect=lightbox.getBoundingClientRect()
+  if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)lightbox.close()
+}
+lightbox.addEventListener('close',()=>lightboxPhoto.removeAttribute('src'))
 const install=select('#install')
 const offline=select('#offline')
 let promptInstall
@@ -59,7 +141,7 @@ if(location.protocol!=='file:'&&'serviceWorker' in navigator&&window.isSecureCon
     if(!('caches' in window))return
     await navigator.serviceWorker.ready
     offline.hidden=false
-    const savedCount=Number(localStorage.getItem('why-full-v2'))
+    const savedCount=Number(localStorage.getItem('why-full-v3'))
     if(savedCount){
       const store=await caches.open('p18-why-reading-v2')
       if((await store.keys()).length>=savedCount)markSaved()
@@ -76,12 +158,15 @@ offline.onclick=async()=>{
   try{
     const store=await caches.open('p18-why-reading-v2')
     const illustrations=await data('illus')
-    const files=['search','catalog','concepts','illus',...books.map(book=>'vols/'+book.id)].map(name=>`data/${name}.js`)
+    const photos=await data('photos')
+    if(!Array.isArray(photos))throw new Error()
+    const files=['search','catalog','concepts','illus',...(Array.isArray(photos)&&photos.length?['photos']:[]),...books.map(book=>'vols/'+book.id)].map(name=>`data/${name}.js`)
     for(const volume of Object.values(illustrations)){
       for(const pictures of Object.values(volume)){
         for(const picture of pictures)files.push(picture.src)
       }
     }
+    for(const photo of photos||[])files.push('assets/photos/'+photo.file)
     const saved=new Set((await store.keys()).map(request=>request.url))
     const pending=files.filter(file=>!saved.has(new URL(file,location.href).href))
     let completed=files.length-pending.length
@@ -101,7 +186,7 @@ offline.onclick=async()=>{
     await Promise.all(Array.from({length:6},download))
     if(failed)throw new Error()
     markSaved()
-    try{localStorage.setItem('why-full-v2',String(files.length))}catch{}
+    try{localStorage.setItem('why-full-v3',String(files.length))}catch{}
   }catch{
     offline.disabled=false
     offline.textContent='保存中断，检查网络和空间后点此继续'
@@ -160,7 +245,7 @@ async function fetchData(file){
   const script=document.createElement('script')
   let timer
   try{
-    if(!['search','catalog','illus','concepts'].includes(file)&&!books.some(book=>file==='vols/'+book.id))throw new Error()
+    if(!['search','catalog','illus','concepts','photos'].includes(file)&&!books.some(book=>file==='vols/'+book.id))throw new Error()
     await new Promise((resolve,reject)=>{
       timer=setTimeout(reject,8000)
       script.onload=resolve
@@ -178,7 +263,11 @@ async function fetchData(file){
   }
 }
 function data(file){
-  if(!cache.has(file))cache.set(file,fetchData(file))
+  if(!cache.has(file)){
+    const pending=fetchData(file)
+    cache.set(file,pending)
+    pending.catch(()=>{if(cache.get(file)===pending)cache.delete(file)})
+  }
   return cache.get(file)
 }
 function shelf(subject='全部'){
@@ -225,7 +314,8 @@ dialog.onclose=()=>{
 }
 select('#find').onclick=()=>showDialog('搜索全书','',true)
 document.onkeydown=event=>{
-  if(event.key==='/'&&!dialog.open){event.preventDefault();select('#find').click()}
+  if(event.key==='Escape'&&!objectCard.hidden&&!lightbox.open){closeObject();return}
+  if(event.key==='/'&&!dialog.open&&!lightbox.open){event.preventDefault();select('#find').click()}
 }
 query.oninput=async()=>{
   const token=++searchToken
@@ -249,21 +339,77 @@ select('#shuffle').onclick=async()=>{
     location.hash=book.id+'/'+(1+Math.floor(Math.random()*catalog[prefix+book.id].entries.length))
   }catch(error){select('#recent').textContent=error.message}
 }
-function phonetics(text,sounds){
+function countHan(text){
+  return (text.match(/[\u4e00-\u9fff]/g)||[]).length
+}
+function indexPhotos(rows){
+  objectRows=Array.isArray(rows)?rows:[]
+  objectMap=new Map()
+  objectRows.forEach((row,rowIndex)=>{
+    for(const [word,py] of row.forms||[]){
+      if(!word)continue
+      const first=word[0]
+      if(!objectMap.has(first))objectMap.set(first,[])
+      objectMap.get(first).push({word,py,row,rowIndex})
+    }
+  })
+  for(const list of objectMap.values())list.sort((a,b)=>b.word.length-a.word.length)
+}
+function matchObjects(text,subject){
+  const ranges=[]
+  let index=0
+  while(index<text.length){
+    const candidates=objectMap.get(text[index])
+    let hit=null
+    if(candidates){
+      for(const candidate of candidates){
+        if(text.startsWith(candidate.word,index)&&(!candidate.row.only||candidate.row.only.includes(subject))){
+          hit=candidate
+          break
+        }
+      }
+    }
+    if(hit){
+      ranges.push({start:index,end:index+hit.word.length,hit})
+      index+=hit.word.length
+    }else index++
+  }
+  return ranges
+}
+function richText(text,sounds,offset){
   if(!prefs.py||!sounds)return escapeText(text)
   const syllables=sounds.split(' ')
-  let index=0
+  let index=offset
   return Array.from(text,char=>/[\u4e00-\u9fff]/.test(char)?
     `<ruby>${char}<rt>${escapeText(syllables[index++])}</rt></ruby><wbr>`:escapeText(char)).join('')
+}
+function phonetics(text,sounds,subject){
+  const ranges=objectMap.size?matchObjects(text,subject):[]
+  if(!ranges.length)return richText(text,sounds,0)
+  let html=''
+  let last=0
+  let offset=0
+  for(const range of ranges){
+    const before=text.slice(last,range.start)
+    html+=richText(before,sounds,offset)
+    offset+=countHan(before)
+    const word=range.hit.word
+    const inner=richText(word,sounds,offset)
+    html+=`<button type="button" class="object" data-row="${range.hit.rowIndex}" data-word="${escapeText(word)}">${inner}</button>`
+    offset+=countHan(word)
+    last=range.end
+  }
+  return html+richText(text.slice(last),sounds,offset)
 }
 function setSize(){
   article.style.setProperty('--size',sizes[prefs.size]+'px')
 }
 function body(){
   const {item}=current
+  closeObject()
   article.classList.toggle('phonetic',prefs.py)
   select('#py').setAttribute('aria-pressed',prefs.py)
-  select('#text').innerHTML=item.paras.map((text,index)=>`<p>${phonetics(text,item.py[index])}</p>`).join('')
+  select('#text').innerHTML=item.paras.map((text,index)=>`<p>${phonetics(text,item.py[index],current.book.subject)}</p>`).join('')
   narrator.highlight()
 }
 function saveState(){
@@ -297,6 +443,8 @@ async function extras(token,book,item){
 }
 async function render(){
   narrator.stop()
+  closeObject()
+  if(lightbox.open)lightbox.close()
   const token=++renderToken
   let hash=''
   try{hash=decodeURIComponent(location.hash.slice(1))}catch{}
@@ -321,8 +469,9 @@ async function render(){
   select('#pager').innerHTML='<a href="#home">← 回书架</a>'
   article.textContent=`正在加载《${nameOf(book)}》…`
   try{
-    const volume=await data('vols/'+id)
+    const [volume,photos]=await Promise.all([data('vols/'+id),data('photos').catch(()=>[])])
     if(token!==renderToken)return
+    indexPhotos(photos)
     const item=volume.articles[Number(value)-1]||volume.articles[0]
     const key=`${id}/${item.n}`
     current={volume,book,item,key}
