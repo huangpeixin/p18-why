@@ -1,6 +1,6 @@
-const shell='p18-why-shell-v9'
+const shell='p18-why-shell-v10'
 const reading='p18-why-reading-v2'
-const assets=['./','index.html','style.css','app.js','listen.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png']
+const assets=['./','index.html','style.css','app.js','listen.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png','assets/silence.wav']
 const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>{
   event.waitUntil(caches.open(shell).then(cache=>cache.addAll(assets.map(file=>new Request(file,{cache:'reload'})))).then(()=>self.skipWaiting()))
