@@ -333,13 +333,14 @@ function data(file){
   }
   return cache.get(file)
 }
+function cover(book){
+  return `<div class="cover" style="--color:${book.color}" aria-hidden="true">
+        <span>十万个为什么</span><svg viewBox="0 0 100 100">${drawings[book.subject]}</svg><b>${book.subject}${book.part?`<small>${book.part}</small>`:''}</b>
+      </div>`
+}
 function shelf(subject='全部'){
   select('#books').innerHTML=books.filter(book=>subject==='全部'||subject===book.subject).map(book=>`
-    <a class="book" href="#${book.id}/1" aria-label="${nameOf(book)}">
-      <div class="cover" style="--color:${book.color}" aria-hidden="true">
-        <span>十万个为什么</span><svg viewBox="0 0 100 100">${drawings[book.subject]}</svg><b>${book.subject}${book.part?`<small>${book.part}</small>`:''}</b>
-      </div>
-    </a>`).join('')
+    <a class="book" href="#${book.id}/1" aria-label="${nameOf(book)}">${cover(book)}</a>`).join('')
   for(const button of select('#filters').children)button.setAttribute('aria-pressed',button.textContent===subject)
 }
 for(const subject of ['全部',...Object.keys(palette)]){
@@ -505,6 +506,31 @@ async function extras(token,book,item){
   if(notes.length)select('#notes').innerHTML='<details><summary>科学补充</summary>'+notes.map(({note})=>
     `<h3>${escapeText(note.title)}</h3>${escapeText(note.text)}<br><small>${escapeText(note.source)}</small>`).join('')+'</details>'
 }
+function openBook(book,fromShelf,origin){
+  const animate=fromShelf&&!matchMedia('(prefers-reduced-motion: reduce)').matches
+  article.innerHTML=`<div class="book-loading" role="status" style="--color:${book.color}">
+    <div class="spread" aria-hidden="true">
+      <div class="paper"><svg viewBox="0 0 100 100">${drawings[book.subject]}</svg></div>
+      <div class="binding">${cover(book)}<div class="endpaper"></div></div>
+      <i></i><i></i><i></i>
+    </div>
+    <strong>${nameOf(book)}</strong>
+    <small>正在加载…</small>
+  </div>`
+  if(!animate)return
+  const spread=select('.spread')
+  spread.classList.add('opening')
+  if(origin&&origin.bottom>0&&origin.top<innerHeight&&spread.animate){
+    const target=spread.getBoundingClientRect()
+    const deltaX=origin.left+origin.width/2-target.left-target.width/2
+    const deltaY=origin.top+origin.height/2-target.top-target.height/2
+    spread.animate([
+      {transform:`translate(${deltaX}px,${deltaY}px) scale(${origin.width*2/target.width}) translateX(-25%)`},
+      {transform:'translateX(-25%)'}
+    ],{duration:260,easing:'cubic-bezier(.2,.75,.25,1)'})
+  }
+  return new Promise(resolve=>setTimeout(resolve,1080))
+}
 async function render(){
   narrator.stop()
   closeObject()
@@ -514,11 +540,14 @@ async function render(){
   try{hash=decodeURIComponent(location.hash.slice(1))}catch{}
   const [id,value]=hash.split('/')
   const book=books.find(entry=>entry.id===id)
+  const fromShelf=token>1&&!select('#home').hidden
+  const origin=fromShelf&&book?select(`.book[href="#${book.id}/1"] .cover`)?.getBoundingClientRect():null
   select('#home').hidden=!!book
   select('#reader').hidden=!book
   select('header').hidden=!!book
   window.scrollTo(0,0)
   if(!book){
+    article.querySelector('.book-loading')?.remove()
     tools.hidden=true
     clearTimeout(dismissTimer)
     document.title='十万个为什么 · 少年科学书架'
@@ -531,14 +560,8 @@ async function render(){
   }
   tools.hidden=true
   select('#pager').innerHTML='<a href="#home">← 回书架</a>'
-  article.innerHTML=`<div class="book-loading" role="status" aria-live="polite" style="--color:${book.color}">
-    <span class="loading-mark" aria-hidden="true"><svg viewBox="0 0 100 100">${drawings[book.subject]}</svg></span>
-    <strong>${nameOf(book)}</strong>
-    <p>正在加载…</p>
-    <span class="loading-line" aria-hidden="true"></span>
-  </div>`
   try{
-    const [volume,photos]=await Promise.all([data('vols/'+id),data('photos').catch(()=>[])])
+    const [volume,photos]=await Promise.all([data('vols/'+id),data('photos').catch(()=>[]),openBook(book,fromShelf,origin)])
     if(token!==renderToken)return
     indexPhotos(photos)
     const item=volume.articles[Number(value)-1]||volume.articles[0]
@@ -551,6 +574,9 @@ async function render(){
     article.innerHTML=`<div class="chapter-heading" style="--color:${book.color}"><svg aria-hidden="true" viewBox="0 0 100 100">${drawings[book.subject]}</svg>${nameOf(book)}<span>第 ${item.n} 篇</span></div>
       <h1>${escapeText(item.title)}</h1>${book.subject==='医学'?'<small class="notice">旧版医学知识，请勿据此用药或治疗。</small>':''}<div id="text"></div><div id="pictures"></div><div id="notes"></div>`
     body()
+    if(fromShelf&&article.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+      article.animate([{opacity:0,transform:'translateY(6px)'},{opacity:1,transform:'none'}],{duration:180,easing:'ease-out'})
+    }
     setSize()
     saveState()
     if(item.links.length)article.insertAdjacentHTML('beforeend','<details><summary>相关问题</summary>'+item.links.map(link=>
