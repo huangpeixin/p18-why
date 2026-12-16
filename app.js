@@ -3,6 +3,33 @@ const dialog = select('dialog')
 const results = select('#results')
 const query = select('#query')
 const article = select('#article')
+const tools = select('#tools')
+let scrollAnchor=0
+let dismissTimer
+function showTools(visible){
+  clearTimeout(dismissTimer)
+  tools.classList.toggle('tucked',!visible)
+  scrollAnchor=Math.max(0,window.scrollY)
+  if(visible) dismissTimer=setTimeout(()=>{
+    if(!dialog.open&&!tools.matches(':has(:focus-visible)')&&!(matchMedia('(hover:hover)').matches&&tools.matches(':hover')))showTools(false)
+  },5000)
+}
+window.addEventListener('scroll',()=>{
+  if(tools.hidden||dialog.open||tools.matches(':has(:focus-visible)'))return
+  const position=Math.max(0,Math.min(window.scrollY,document.documentElement.scrollHeight-innerHeight))
+  const delta=position-scrollAnchor
+  if(position===0||delta<=-20)showTools(true)
+  else if(delta>=32)showTools(false)
+},{passive:true})
+tools.addEventListener('focusin',()=>showTools(true))
+tools.addEventListener('click',()=>showTools(true))
+tools.addEventListener('pointerleave',()=>{
+  if(!tools.classList.contains('tucked'))showTools(true)
+})
+article.addEventListener('click',event=>{
+  if(event.target.closest('a,button,details')||!window.getSelection()?.isCollapsed)return
+  showTools(tools.classList.contains('tucked'))
+})
 const install=select('#install')
 let promptInstall
 window.addEventListener('beforeinstallprompt',event=>{
@@ -135,7 +162,10 @@ dialog.onclick=event=>{
     if(event.clientX<rect.left||event.clientX>rect.right||event.clientY<rect.top||event.clientY>rect.bottom)dialog.close()
   }
 }
-dialog.onclose=()=>searchToken++
+dialog.onclose=()=>{
+  searchToken++
+  if(!select('#reader').hidden)showTools(true)
+}
 select('#find').onclick=()=>showDialog('搜索全书','',true)
 document.onkeydown=event=>{
   if(event.key==='/'&&!dialog.open){event.preventDefault();select('#find').click()}
@@ -220,6 +250,8 @@ async function render(){
   select('header').hidden=!!book
   window.scrollTo(0,0)
   if(!book){
+    tools.hidden=true
+    clearTimeout(dismissTimer)
     document.title='十万个为什么 · 少年科学书架'
     if(prefs.recent){
       select('#start').textContent='继续阅读　→'
@@ -228,7 +260,7 @@ async function render(){
     }
     return
   }
-  select('#tools').hidden=true
+  tools.hidden=true
   select('#pager').innerHTML='<a href="#home">← 回书架</a>'
   article.textContent=`正在加载《${nameOf(book)}》…`
   try{
@@ -239,8 +271,10 @@ async function render(){
     current={volume,book,item,key}
     prefs.recent={key,name:nameOf(book),title:item.title}
     document.title=item.title+' · 十万个为什么'
-    select('#tools').hidden=false
-    article.innerHTML=`<h1>${escapeText(item.title)}</h1>${book.subject==='医学'?'<small class="notice">旧版医学知识，请勿据此用药或治疗。</small>':''}<div id="text"></div><div id="pictures"></div><div id="notes"></div>`
+    tools.hidden=false
+    showTools(true)
+    article.innerHTML=`<div class="chapter-heading" style="--color:${book.color}"><svg aria-hidden="true" viewBox="0 0 100 100">${drawings[book.subject]}</svg>${nameOf(book)}<span>第 ${item.n} 篇</span></div>
+      <h1>${escapeText(item.title)}</h1>${book.subject==='医学'?'<small class="notice">旧版医学知识，请勿据此用药或治疗。</small>':''}<div id="text"></div><div id="pictures"></div><div id="notes"></div>`
     body()
     setSize()
     saveState()

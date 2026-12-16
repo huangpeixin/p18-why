@@ -12,7 +12,7 @@ header{border-bottom:1px solid var(--rule)}
 .bar{height:76px;gap:56px}
 .brand{gap:12px;font:bold 22px var(--serif);letter-spacing:.05em;color:var(--jade)}
 .brand img{width:37px}
-nav{gap:32px;height:100%}
+header nav{gap:32px;height:100%}
 #find{margin-left:auto;gap:10px;padding:8px 12px 8px 15px;border:1px solid #cdd2c3;border-radius:30px;color:#55695e;font-size:14px}
 kbd{background:#eeeee3;border-radius:4px;font:13px monospace;padding:2px 7px;margin-left:36px}
 .hero{display:flex;align-items:center;justify-content:space-between;position:relative;padding:24px 3% 26px}
@@ -43,16 +43,25 @@ footer{margin-top:60px;padding:24px 0 32px;border-top:1px solid var(--rule);just
 footer a,#pager a,article a,#install{color:var(--jade)}
 body:has(#reader:not([hidden])) footer{display:none}
 @media(display-mode:standalone){#install{display:none}}
-#reader{max-width:740px;margin:auto}
-#tools{position:sticky;z-index:2;top:0;padding:12px 0;background:var(--paper);border-bottom:1px solid var(--rule);gap:12px}
-#tools button{padding:6px 12px;border-radius:8px;min-height:44px;display:flex;align-items:center;justify-content:center;gap:5px}
-#toc{margin-right:auto}
-#tools a{display:grid;place-items:center;width:38px;height:44px}
-#listen,#py[aria-pressed=true]{background:var(--jade);color:white}
-#save[aria-pressed=true] svg{fill:var(--jade);stroke:var(--jade)}
-#message:not(:empty){padding:10px;color:#904321}
-#reader{padding-bottom:calc(28px + env(safe-area-inset-bottom))}
-article{padding:48px 0 28px}
+#reader{max-width:700px;margin:auto;padding-bottom:calc(124px + env(safe-area-inset-bottom))}
+#tools{position:fixed;z-index:2;bottom:calc(20px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);
+  width:min(444px,94vw);padding:6px;gap:2px;background:#fffef7fa;color:#28493d;border:1px solid #d4dacb;
+  box-shadow:0 6px 26px #233f3021,0 2px 5px #233f300a;border-radius:21px;transition:transform .24s ease,opacity .18s}
+#tools.tucked{transform:translate(-50%,calc(100% + 32px + env(safe-area-inset-bottom)));opacity:0;pointer-events:none}
+#tools :is(button,a){flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  height:54px;gap:4px;font-size:12px;line-height:1.25;border-radius:15px;touch-action:manipulation}
+#tools svg{width:21px;height:21px}
+@media(hover:hover){#tools :is(button,a):hover{background:#edf1e7;color:var(--jade)}}
+#tools :is(button,a):active,#tools [aria-pressed=true]{background:#e1ecde;color:var(--jade)}
+#tools #listen{background:var(--jade);color:white}
+#tools #save[aria-pressed=true]{background:#f9e9da;color:#a34321}
+#save[aria-pressed=true] svg{fill:currentColor}
+#message:not(:empty){position:fixed;bottom:calc(96px + env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:max-content;max-width:90vw;padding:8px 16px;background:var(--ink);color:white;border-radius:12px}
+.chapter-heading{display:flex;align-items:center;gap:10px;color:var(--color);font-size:14px}
+.chapter-heading svg{width:38px;height:38px;stroke-width:2.8}
+.chapter-heading span{color:var(--muted);border-left:1px solid var(--rule);padding-left:12px;line-height:1}
+@media(prefers-reduced-motion:reduce){#tools{transition:none}}
+article{padding:64px 0 28px}
 .speaking{background:#e0ebd5;box-shadow:0 0 0 5px #e0ebd5;border-radius:4px}
 article .notice{display:block;margin-top:12px;color:#935130}
 article small,#results small{color:var(--muted);font-size:14px}
@@ -86,15 +95,15 @@ body:has(dialog[open]){overflow:hidden}
 }
 @media(max-width:720px){
   .bar{height:62px;gap:22px}.brand{font-size:17px;gap:7px}.brand img{width:30px}
-  nav{gap:18px;font-size:14px}#find{border:0;padding:8px}#find span,kbd{display:none}
+  header nav{gap:18px;font-size:14px}#find{border:0;padding:8px}#find span,kbd{display:none}
   .hero{padding:38px 0 46px}.hero h1{font-size:clamp(32px,7.7vw,49px);letter-spacing:0}
   .hero-art{position:absolute;right:-3%;width:43%;top:26%}.intro{max-width:100%}
   .actions{gap:18px;margin-top:26px;font-size:14px}.primary{padding:10px 16px}
   .shelf-head{padding:20px 0;gap:12px}h2{font-size:22px}
   #filters{grid-template-columns:repeat(5,1fr);gap:6px}
   #books{grid-template-columns:repeat(3,1fr);gap:28px 18px}
-  #tools{gap:0;font-size:14px;justify-content:space-between;padding:6px 0}#tools button{padding:6px 9px}#toc{margin-right:0}
-  #tools a{width:24px}#tools button{padding-inline:6px}
+  #tools{bottom:calc(12px + env(safe-area-inset-bottom));padding:5px}
+  .chapter-heading svg{width:32px;height:32px}
   article{padding:30px 0 16px}footer{margin-top:36px}
   dialog{padding:20px 14px}.dialog-top{padding:0 10px;margin-bottom:10px}
   #results .chapter{gap:14px;padding:13px 8px}
