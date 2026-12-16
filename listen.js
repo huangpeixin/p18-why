@@ -14,6 +14,12 @@ const narrator=(()=>{
   const media='mediaSession' in navigator?navigator.mediaSession:null
   let parts=[],position=0,active=-1,playing=false,run=0,voice
 
+  function sentences(text){
+    return (text.match(/[^。！？；\n]*[。！？；\n]+[”’」』）】]*|[^。！？；\n]+$/gu)||[]).flatMap(sentence=>{
+      if(sentence.length<=44)return [sentence]
+      return sentence.match(/[^，：]*[，：]+[”’」』]*|[^，：]+$/gu)
+    })
+  }
   function setMode(mode){
     label.textContent=mode==='playing'?'暂停':mode==='paused'?'继续':'朗读'
     icon.setAttribute('d',mode==='playing'?pauseIcon:mode==='paused'?playIcon:speaker)
@@ -23,7 +29,7 @@ const narrator=(()=>{
     if(!playing)return
     const part=parts[active]
     if(!part)return
-    const node=part.paragraph<0?document.querySelector('article h1'):document.querySelector('#text')?.children[part.paragraph]
+    const node=part.paragraph<0?document.querySelector('article h1'):document.querySelector('#text')?.children[part.paragraph]?.children[part.sentence]
     if(!node)return
     node.classList.add('speaking')
     if(document.hidden)return
@@ -158,6 +164,7 @@ const narrator=(()=>{
   }
   function wake(){
     if(!playing)return
+    if(!document.hidden)highlight()
     try{if(synth.paused)synth.resume()}catch{}
     keepAlive()
   }
@@ -179,11 +186,11 @@ const narrator=(()=>{
     if(parts.length){resume();return}
     const voices=synth.getVoices().filter(entry=>/^(zh[-_]CN|zh[-_]Hans|cmn)/i.test(entry.lang))
     voice=voices.find(entry=>entry.localService)||voices[0]
-    parts=[current.item.title,...current.item.paras].flatMap((text,index)=>
-      (text.match(/[^。！？；，、：\n]{1,55}[。！？；，、：”’」』]*/gu)||[]).map(sentence=>({text:sentence,paragraph:index-1})))
+    parts=[{text:current.item.title,paragraph:-1},...current.item.paras.flatMap((text,paragraph)=>
+      sentences(text).map((text,sentence)=>({text,paragraph,sentence})))].filter(part=>part.text.trim())
     if(!parts.length)return
     message.textContent=''
     startQueue(0)
   }
-  return {stop,highlight}
+  return {stop,highlight,sentences}
 })()

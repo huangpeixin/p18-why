@@ -440,19 +440,17 @@ function matchObjects(text,subject){
   }
   return ranges
 }
-function richText(text,sounds,offset){
-  if(!prefs.py||!sounds)return escapeText(text)
-  const syllables=sounds.split(' ')
+function richText(text,syllables,offset){
+  if(!syllables)return escapeText(text)
   let index=offset
   return Array.from(text,char=>/[\u4e00-\u9fff]/.test(char)?
     `<ruby>${char}<rt>${escapeText(syllables[index++])}</rt></ruby><wbr>`:escapeText(char)).join('')
 }
-function phonetics(text,sounds,subject){
+function phonetics(text,sounds,subject,offset){
   const ranges=objectMap.size?matchObjects(text,subject):[]
-  if(!ranges.length)return richText(text,sounds,0)
+  if(!ranges.length)return richText(text,sounds,offset)
   let html=''
   let last=0
-  let offset=0
   for(const range of ranges){
     const before=text.slice(last,range.start)
     html+=richText(before,sounds,offset)
@@ -473,7 +471,16 @@ function body(){
   closeObject()
   article.classList.toggle('phonetic',prefs.py)
   select('#py').setAttribute('aria-pressed',prefs.py)
-  select('#text').innerHTML=item.paras.map((text,index)=>`<p>${phonetics(text,item.py[index],current.book.subject)}</p>`).join('')
+  select('#text').innerHTML=item.paras.map((text,index)=>{
+    let offset=0
+    const sounds=prefs.py&&item.py[index]?.split(' ')
+    const lines=narrator.sentences(text).map(sentence=>{
+      const html=phonetics(sentence,sounds,current.book.subject,offset)
+      offset+=countHan(sentence)
+      return `<span>${html}</span>`
+    })
+    return `<p>${lines.join('')}</p>`
+  }).join('')
   narrator.highlight()
   preloadArticlePhotos()
 }

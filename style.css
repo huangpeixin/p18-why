@@ -111,7 +111,7 @@ article{padding:64px 0 28px}
   15%{transform:rotateY(-87deg) skewY(-5deg)}
   30%,100%{transform:rotateY(-178deg)}
 }
-.speaking{background:#e0ebd5;box-shadow:0 0 0 5px #e0ebd5;border-radius:4px}
+.speaking{background:#e0ebd5;box-shadow:0 0 0 2px #e0ebd5;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 article .notice{display:block;margin-top:12px;color:#935130}
 article small,#results small{color:var(--muted);font-size:14px}
 article h1{font-size:clamp(27px,4vw,38px);margin:.35em 0 1em;line-height:1.5}
