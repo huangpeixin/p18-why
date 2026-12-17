@@ -2,6 +2,69 @@ const reading=(()=>{
   const progress=document.querySelector('#progress')
   const system=matchMedia('(prefers-color-scheme: dark)')
   let timer,gesture,held=false,lookupToken=0,ready=false
+  let elapsed=0,lastTick=0,clock,required=0
+  const volumes=new Map()
+  function record(id){
+    if(!volumes.has(id)){
+      let saved
+      try{saved=JSON.parse(localStorage.getItem('why-read:'+id))}catch{}
+      volumes.set(id,saved?.done&&saved.total>0?saved:{done:{},total:0,heard:{}})
+    }
+    return volumes.get(id)
+  }
+  function store(){
+    const id=current.book.id
+    try{localStorage.setItem('why-read:'+id,JSON.stringify(record(id)))}catch{
+      select('#recent').textContent='浏览器未允许保存进度'
+    }
+  }
+  function heardLines(){
+    const volume=record(current.book.id)
+    return new Set(volume.heard?.[current.item.n]||[])
+  }
+  function rememberLine(lines){
+    const volume=record(current.book.id)
+    if(volume.done[current.item.n])return
+    volume.heard??={}
+    volume.heard[current.item.n]=[...lines]
+    store()
+  }
+  function complete(){
+    if(!ready||!current)return
+    clearInterval(clock)
+    const volume=record(current.book.id)
+    volume.done[current.item.n]=true
+    delete volume.heard?.[current.item.n]
+    store()
+  }
+  function tick(){
+    const now=performance.now()
+    const delta=Math.min(1100,now-lastTick)
+    lastTick=now
+    if(!ready||document.hidden||dialog.open||lightbox.open||!objectCard.hidden||tools.classList.contains('player'))return
+    elapsed+=delta
+    if(elapsed>=required&&select('#text').getBoundingClientRect().bottom<=innerHeight+2)complete()
+  }
+  function status(book){
+    const volume=record(book.id)
+    const count=Object.keys(volume.done).length
+    if(!volume.total)return ''
+    if(count>=volume.total)return '已读完'
+    return '在读'
+  }
+  function marker(book){
+    const volume=record(book.id)
+    const state=status(book)
+    if(!state)return ''
+    const fraction=Object.keys(volume.done).length/volume.total
+    return state==='已读完'?'<i class="ribbon"></i>':`<i class="read-line" style="width:${fraction*100}%"></i>`
+  }
+  function chapter(item){
+    const selected=item.n===current.item.n
+    const done=record(current.book.id).done[item.n]
+    const label=done?'已读':'未读'
+    return `<a class="chapter${done?' read':''}" href="#${current.book.id}/${item.n}"${selected?' aria-current="page"':''} aria-label="${item.n} ${escapeText(item.title)} ${label}"><span>${item.n}</span>${escapeText(item.title)}</a>`
+  }
   function notice(book,item){
     if(book.subject==='医学')return '这是旧版医学读物。身体不舒服请告诉大人，听医生的建议，不要照书用药或治疗。'
     if(book.id==='动物_1'&&item.n===141)return '安全提醒：不要自行处理或食用河豚。旧版中有关家庭处理的段落已删去。'
@@ -42,12 +105,23 @@ const reading=(()=>{
   }
   function enter(continuous){
     ready=true
+    const volume=record(current.book.id)
+    volume.total=current.volume.articles.length
+    volume.last=current.item.n
+    store()
+    if(!volume.done[current.item.n]){
+      elapsed=0
+      lastTick=performance.now()
+      required=Math.min(60000,Math.max(8000,current.item.paras.join('').length*60))
+      clock=setInterval(tick,500)
+    }
     let place
     if(!continuous)try{place=JSON.parse(localStorage.getItem('why-page:'+current.key))}catch{}
     restore(place)
     if(prefs.lookup)data('words').catch(()=>{})
   }
   function leave(){
+    clearInterval(clock)
     save()
     ready=false
     cancel()
@@ -65,21 +139,30 @@ const reading=(()=>{
     return values.map(([value,label])=>`<option value="${escapeText(value)}"${String(value)===String(chosen)?' selected':''}>${escapeText(label)}</option>`).join('')
   }
   function settings(){
-    const voices=()=>options([['','系统默认'],...narrator.voices().map(voice=>[voice.voiceURI,voice.name])],prefs.voice||'')
     showDialog('阅读设置',`<div class="settings">
+      <label>字号<select id="size">${options([[3,'小'],[0,'标准'],[1,'大'],[2,'特大']],prefs.size)}</select></label>
       <label>外观<select id="theme">${options([['','跟随系统'],['light','日间'],['dark','夜间']],prefs.theme||'')}</select></label>
+      <label>拼音<input type="checkbox" id="py" ${prefs.py?'checked':''}></label>
       <label>生字点读<input type="checkbox" id="lookup" ${prefs.lookup?'checked':''}></label>
-      <label>连续朗读<input type="checkbox" id="continuous" ${prefs.continuous!==false?'checked':''}></label>
-      <label>语速<select id="rate">${options([.75,1,1.25,1.5].map(rate=>[rate,rate+' ×']),prefs.rate||1)}</select></label>
-      <label>声音<select id="voice">${voices()}</select></label>
-      <label>定时停止<select id="sleep">${options([[0,'关闭'],[15,'15 分钟'],[30,'30 分钟'],[60,'60 分钟']],narrator.minutes())}</select></label>
-      <small>长按正文从该句开始听。开启点读后，轻点汉字查字义。</small>
+      <small>开启点读后，轻点汉字查字义。</small>
     </div>`)
+    select('#size').onchange=event=>reflow(()=>{prefs.size=Number(event.target.value);setSize()})
+    select('#py').onchange=event=>reflow(()=>{prefs.py=event.target.checked;body()})
     select('#theme').onchange=event=>{prefs.theme=event.target.value;theme();persist()}
     select('#lookup').onchange=event=>{
       reflow(()=>{prefs.lookup=event.target.checked;body()})
       if(prefs.lookup)data('words').catch(()=>{})
     }
+  }
+  function audioSettings(){
+    const voices=()=>options([['','系统默认'],...narrator.voices().map(voice=>[voice.voiceURI,voice.name])],prefs.voice||'')
+    showDialog('朗读设置',`<div class="settings">
+      <label>声音<select id="voice">${voices()}</select></label>
+      <label>语速<select id="rate">${options(narrator.rates.map(rate=>[rate,rate+' ×']),prefs.rate||1)}</select></label>
+      <label>连续朗读<input type="checkbox" id="continuous" ${prefs.continuous!==false?'checked':''}></label>
+      <label>定时停止<select id="sleep">${options([[0,'关闭'],[15,'15 分钟'],[30,'30 分钟'],[60,'60 分钟']],narrator.minutes())}</select></label>
+      <small>长按正文，从那一句开始听。</small>
+    </div>`)
     select('#continuous').onchange=event=>{prefs.continuous=event.target.checked;persist()}
     select('#sleep').onchange=event=>narrator.setTimer(Number(event.target.value))
     select('#voice').onfocus=event=>{event.target.innerHTML=voices()}
@@ -113,6 +196,7 @@ const reading=(()=>{
     if(window.ResizeObserver)new ResizeObserver(()=>{if(ready)update()}).observe(article)
     system.addEventListener?.('change',theme)
     select('#settings').onclick=settings
+    select('#audio-settings').onclick=audioSettings
     window.addEventListener('scroll',()=>{
       if(!ready)return
       update()
@@ -135,7 +219,7 @@ const reading=(()=>{
         held=true
         cancel()
         window.getSelection()?.removeAllRanges()
-        if(!sentence){settings();return}
+        if(!sentence){audioSettings();return}
         const paragraph=sentence.parentElement
         narrator.start([...paragraph.parentElement.children].indexOf(paragraph),[...paragraph.children].indexOf(sentence))
       },520)
@@ -172,5 +256,5 @@ const reading=(()=>{
       }
     },true)
   }
-  return {init,enter,leave,reflow,notice}
+  return {init,enter,leave,reflow,notice,complete,record,rememberLine,heardLines,status,marker,chapter}
 })()

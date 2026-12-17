@@ -106,14 +106,17 @@ function positionObject(){
   }
   objectCard.style.left=Math.round(left)+'px'
   objectCard.style.top=Math.round(top)+'px'
+  objectCard.style.transformOrigin=`${rect.left+rect.width/2-left}px ${top<rect.top?'bottom':'top'}`
 }
 async function showObject(button){
+  if(activeObject===button){closeObject();return}
   const row=objectRows[Number(button.dataset.row)]
   if(!row)return
   const word=button.dataset.word
   const form=(row.forms||[]).find(([text])=>text===word)||(row.forms||[])[0]||[row.name,'']
   const token=++photoToken
   activeObject=button
+  photoButton.classList.remove('failed')
   photoButton.classList.add('loading')
   objectPhoto.removeAttribute('src')
   objectPhoto.alt=word
@@ -144,12 +147,16 @@ async function showObject(button){
     if(token!==photoToken||activeObject!==button)return
     const reveal=()=>{if(token===photoToken)photoButton.classList.remove('loading')}
     objectPhoto.onload=reveal
-    objectPhoto.onerror=reveal
+    objectPhoto.onerror=()=>{if(token===photoToken)photoError()}
     objectPhoto.src=photoUrl(row)
     if(objectPhoto.complete&&objectPhoto.naturalWidth)reveal()
   }catch{
-    if(token===photoToken)photoButton.classList.remove('loading')
+    if(token===photoToken)photoError()
   }
+}
+function photoError(){
+  photoButton.classList.replace('loading','failed')
+  photoButton.setAttribute('aria-label','图片未加载，点此重试')
 }
 function showTools(visible){
   clearTimeout(dismissTimer)
@@ -172,20 +179,36 @@ tools.addEventListener('click',()=>showTools(true))
 tools.addEventListener('pointerleave',()=>{
   if(!tools.classList.contains('tucked'))showTools(true)
 })
+let dismissedCard=false
 article.addEventListener('click',event=>{
   if(event.defaultPrevented||!current)return
   const object=event.target.closest('button.object')
   if(object){showObject(object);return}
+  if(dismissedCard)return
   if(event.target.closest('a,button,details')||!window.getSelection()?.isCollapsed)return
   showTools(tools.classList.contains('tucked'))
 })
 document.addEventListener('pointerdown',event=>{
+  dismissedCard=false
   if(objectCard.hidden)return
   if(event.target.closest('#object-card,button.object'))return
+  dismissedCard=true
   closeObject()
 },{passive:true})
+document.addEventListener('keydown',event=>{
+  if(event.key==='Escape'&&!objectCard.hidden&&!lightbox.open){
+    activeObject?.focus({preventScroll:true})
+    closeObject()
+  }
+})
 window.addEventListener('resize',()=>closeObject())
 photoButton.onclick=()=>{
+  if(photoButton.classList.contains('failed')&&activeObject){
+    const button=activeObject
+    closeObject()
+    showObject(button)
+    return
+  }
   if(!activeObject||!objectPhoto.naturalWidth||photoButton.classList.contains('loading'))return
   photoIndex=gallery.indexOf(objectRows[Number(activeObject.dataset.row)])
   lightbox.showModal()
@@ -315,6 +338,11 @@ const palette = {
   化学:['#854441','#996634'],数学:['#315e54'],医学:['#935044','#69546a']
 }
 const drawings = {
+  动物_2:`<path d="M9 50Q34 17 72 46L92 30Q85 50 92 70L72 54Q34 83 9 50ZM32 33Q44 13 61 26L56 38M36 66L52 79L55 65M31 34Q43 50 31 66M9 50L19 52M46 49L61 43L55 55Z"/><circle cx="23" cy="45" r="3"/><circle cx="15" cy="27" r="4"/><circle cx="26" cy="15" r="2"/>`,
+  植物_2:`<path d="M48 94Q56 75 50 38M51 83Q18 81 15 55Q45 55 51 83L22 61M53 73Q63 48 87 51Q84 74 53 73L80 55"/>${Array.from({length:8},(_,index)=>`<ellipse transform="rotate(${45*index} 50 33)" cx="50" cy="16" rx="6" ry="11"/>`).join('')}<circle cx="50" cy="33" r="7"/>`,
+  物理_2:`<path d="M38 70C38 54 22 55 22 33A28 28 0 0 1 78 33C78 55 62 54 62 70ZM38 76H62M40 82H60M45 88H55M46 69L39 36L46 43L50 36L54 43L61 36L54 69M12 32H4M88 32H96M15 15L9 9M85 15L91 9M17 53L10 60M83 53L90 60"/>`,
+  化学_2:`<path d="M30 29L44 20L61 29V47L45 56L30 47ZM61 29L77 20M61 47L78 56M30 47L15 56M45 56V74M34 31V45M45 25L57 32M56 45L45 51"/><circle cx="82" cy="17" r="6"/><circle cx="84" cy="60" r="7"/><circle cx="45" cy="81" r="7"/><circle cx="11" cy="59" r="5"/>`,
+  医学_2:`<path d="M23 13H15V37Q15 66 38 66T61 37V13H53M15 36Q38 50 61 36M38 66Q38 90 60 90T82 65V50"/><circle cx="82" cy="39" r="11"/><circle cx="82" cy="39" r="6"/><circle cx="26" cy="13" r="3"/><circle cx="50" cy="13" r="3"/>`,
   动物:`<path d="M50 35Q45 20 42 17m8 18q5-15 8-18M50 33Q46 51 50 74Q54 51 50 33"/>
     ${['','translate(100 0) scale(-1 1)'].map(transform=>`<g transform="${transform}">
     <path d="M48 45C34 16 6 5 8 22S15 52 30 52C3 62 28 98 41 75L49 55M11 19L47 50L16 36M47 51L23 76M47 52L17 61M47 52L34 81M21 20L30 35L17 29M40 43L22 46"/><circle cx="30" cy="63" r="4"/></g>`).join('')}`,
@@ -330,6 +358,7 @@ const drawings = {
   医学:`<path d="M49 86C20 64 2 37 19 24Q34 12 49 32Q66 12 81 24C98 37 80 64 49 86Z"/><path d="M4 50H30L37 39L46 65L55 33L62 50H96"/>`
 }
 const books = Object.entries(palette).flatMap(([subject,colors])=>colors.map((color,index)=>({
+  drawing:drawings[`${subject}_${index+1}`]||drawings[subject],
   subject,color,id:`${subject}_${index+1}`,part:colors.length===1?'':index?'下':'上'
 })))
 const escapeText = text => String(text??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
@@ -452,12 +481,12 @@ function data(file){
 }
 function cover(book){
   return `<div class="cover" style="--color:${book.color}" aria-hidden="true">
-        <span>十万个为什么</span><svg viewBox="0 0 100 100">${drawings[book.subject]}</svg><b>${book.subject}${book.part?`<small>${book.part}</small>`:''}</b>
+        <span>十万个为什么</span><svg viewBox="0 0 100 100">${book.drawing}</svg><b>${book.subject}${book.part?`<small>${book.part}</small>`:''}</b>
       </div>`
 }
 function shelf(subject='全部'){
   select('#books').innerHTML=books.filter(book=>subject==='全部'||subject===book.subject).map(book=>`
-    <a class="book" href="#${book.id}/1" aria-label="${nameOf(book)}">${cover(book)}</a>`).join('')
+    <a class="book" data-book="${book.id}" href="#${book.id}/${reading.record(book.id).last||1}" aria-label="${nameOf(book)} ${reading.status(book)}">${cover(book)}${reading.marker(book)}</a>`).join('')
 }
 const filters=select('#filters')
 for(const subject of Object.keys(palette))filters.add(new Option(subject,subject))
@@ -588,7 +617,6 @@ function body(){
   const {item}=current
   closeObject()
   article.classList.toggle('phonetic',prefs.py)
-  select('#py').setAttribute('aria-pressed',prefs.py)
   select('#text').innerHTML=item.paras.map((text,index)=>{
     let offset=0
     const sounds=(prefs.py||prefs.lookup)?item.py[index]?.split(' '):null
@@ -605,6 +633,7 @@ function body(){
 function saveState(){
   const saved=!!prefs.saved[current.key]
   select('#save').title=saved?'取消收藏':'收藏本篇'
+  select('#save').setAttribute('aria-label',select('#save').title)
   select('#save').setAttribute('aria-pressed',saved)
   persist()
 }
@@ -613,10 +642,7 @@ select('#save').onclick=()=>{
   else prefs.saved[current.key]=prefs.recent
   saveState()
 }
-select('#size').onclick=()=>reading.reflow(()=>{prefs.size=(prefs.size+1)%sizes.length;setSize()})
-select('#py').onclick=()=>reading.reflow(()=>{prefs.py=!prefs.py;body()})
-select('#toc').onclick=()=>showDialog(nameOf(current.book),current.volume.articles.map(item=>
-  `<a class="chapter" href="#${current.book.id}/${item.n}"${item.n===current.item.n?' aria-current="page"':''}><span>${item.n}</span>${escapeText(item.title)}</a>`).join(''))
+select('#toc').onclick=()=>showDialog(nameOf(current.book),current.volume.articles.map(reading.chapter).join(''))
 async function extras(token,book,item){
   const [pictures,concepts]=await Promise.allSettled([data('illus'),data('concepts')])
   if(token!==renderToken)return
@@ -635,7 +661,7 @@ function openBook(book,fromShelf,origin){
   const animate=fromShelf&&!matchMedia('(prefers-reduced-motion: reduce)').matches
   article.innerHTML=`<div class="book-loading" role="status" style="--color:${book.color}">
     <div class="spread" aria-hidden="true">
-      <div class="paper"><svg viewBox="0 0 100 100">${drawings[book.subject]}</svg></div>
+      <div class="paper"><svg viewBox="0 0 100 100">${book.drawing}</svg></div>
       <div class="binding">${cover(book)}<div class="endpaper"></div></div>
       <i></i><i></i><i></i>
     </div>
@@ -671,12 +697,13 @@ async function render(continuous=false,canRetry=true){
   const [id,value]=hash.split('/')
   const book=books.find(entry=>entry.id===id)
   const fromShelf=token>1&&!select('#home').hidden
-  const origin=fromShelf&&book?select(`.book[href="#${book.id}/1"] .cover`)?.getBoundingClientRect():null
+  const origin=fromShelf&&book?select(`[data-book="${book.id}"] .cover`)?.getBoundingClientRect():null
   select('#home').hidden=!!book
   select('#reader').hidden=!book
   select('header').hidden=!!book
   window.scrollTo(0,0)
   if(!book){
+    shelf(filters.value)
     article.querySelector('.book-loading')?.remove()
     tools.hidden=true
     clearTimeout(dismissTimer)
@@ -710,7 +737,7 @@ async function render(continuous=false,canRetry=true){
     tools.hidden=false
     showTools(true)
     const notice=reading.notice(book,item)
-    article.innerHTML=`<div class="chapter-heading" style="--color:${book.color}"><svg aria-hidden="true" viewBox="0 0 100 100">${drawings[book.subject]}</svg>${nameOf(book)}<span>第 ${item.n} 篇</span></div>
+    article.innerHTML=`<div class="chapter-heading" style="--color:${book.color}"><svg aria-hidden="true" viewBox="0 0 100 100">${book.drawing}</svg>${nameOf(book)}<span>第 ${item.n} 篇</span></div>
       <h1>${escapeText(item.title)}</h1>${notice?`<small class="notice">${escapeText(notice)}</small>`:''}<div id="text"></div><div id="pictures"></div><div id="notes"></div>`
     body()
     if(fromShelf&&article.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
@@ -748,7 +775,6 @@ window.addEventListener('online',()=>{
 })
 window.onhashchange=()=>render()
 reading.init()
-shelf()
 render()
 if(!select('#home').hidden&&!navigator.connection?.saveData){
   const first=prefs.recent?.key.split('/')[0]||'动物_1'

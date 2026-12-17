@@ -18,7 +18,7 @@
 <body>
 <header><div class="bar">
   <a class="brand" href="#home"><img src="mark.svg" alt="">少年科学书架</a>
-  <nav><button id="install" hidden>安装</button><button id="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z"/></svg>收藏</button></nav>
+  <nav><button id="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z"/></svg>收藏</button></nav>
   <button id="find" aria-label="搜索全书"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>搜索全书</span><kbd>/</kbd></button>
 </div></header>
 <main>
@@ -42,13 +42,17 @@
   <section id="reader" hidden>
     <div id="progress" aria-hidden="true"></div>
     <nav id="tools" aria-label="阅读工具" hidden>
+      <div class="audio track"><strong id="track-title"></strong><button id="exit-audio" aria-label="退出朗读">×</button></div>
+      <progress class="audio" id="played" aria-label="朗读进度"></progress>
+      <button class="audio" id="speed" aria-label="调整语速"></button>
+      <button class="audio" id="back-line" aria-label="上一句"><svg viewBox="0 0 24 24"><path d="M5 4v16M19 4 8 12l11 8z"/></svg></button>
       <a href="#home" aria-label="回书架"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h4v16H3zM7 6h4v14H7zM13 5l4-1 4 15-4 1zM3 9h4"/></svg>书架</a>
       <button id="toc"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11"/></svg>目录</button>
       <button id="listen"><svg viewBox="0 0 24 24" aria-hidden="true"><path id="sound" d="M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg><span>朗读</span></button>
-      <button id="py" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 3 3 2 3-2M17 9v11m0-5.5a5.5 5.5 0 1 1-11 0 5.5 5.5 0 1 1 11 0"/></svg>拼音</button>
-      <button id="size" aria-label="切换字号"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 8 4l6 15M4.5 13h7M15 11h7m-3.5 0v8"/></svg>字号</button>
+      <button class="audio" id="next-line" aria-label="下一句"><svg viewBox="0 0 24 24"><path d="M19 4v16M5 4l11 8-11 8z"/></svg></button>
+      <button class="audio" id="audio-settings" aria-label="朗读设置"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="4" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="20" cy="12" r="1.3"/></svg></button>
       <button id="save" aria-label="收藏本篇" aria-pressed="false" title="收藏本篇"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z"/></svg>收藏</button>
-      <button id="settings" aria-label="阅读和朗读设置"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h5m4 0h9M3 12h11m4 0h3M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></svg>设置</button>
+      <button id="settings" aria-label="阅读设置"><b aria-hidden="true">Aa</b>阅读</button>
     </nav>
     <div id="message" role="status"></div>
     <article id="article"></article>
@@ -56,7 +60,7 @@
   </section>
   <noscript>请开启 JavaScript 阅读电子书。</noscript>
 </main>
-<footer><span>少年儿童出版社 · 1980 年代版</span><button id="offline" aria-live="polite" hidden>离线保存全书（约 94 MB）</button></footer>
+<footer><span>少年儿童出版社 · 1980 年代版</span><button id="install" hidden>安装到桌面</button><button id="offline" aria-live="polite" hidden>离线保存全书（约 94 MB）</button></footer>
 <dialog aria-labelledby="heading">
   <div class="dialog-top"><h2 id="heading"></h2><button id="close" aria-label="关闭">×</button></div>
   <input id="query" type="search" placeholder="输入题目或正文关键词" aria-label="搜索关键词" autocomplete="off">

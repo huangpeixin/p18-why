@@ -7,12 +7,18 @@ const narrator=(()=>{
   const speaker=icon.getAttribute('d')
   const playIcon='M6 4l13 8-13 8z'
   const pauseIcon='M8 5v14M16 5v14'
+  const rates=[.75,.9,1,1.25,1.5]
+  const speed=document.querySelector('#speed')
+  const previous=document.querySelector('#back-line')
+  const nextLine=document.querySelector('#next-line')
+  const played=document.querySelector('#played')
   const silence=new Audio(new URL('./assets/silence.wav',location.href).href)
   silence.loop=true
   silence.preload='auto'
   silence.volume=0.02
   const media='mediaSession' in navigator?navigator.mediaSession:null
   let parts=[],position=0,active=-1,playing=false,run=0,voice
+  let heard=new Set()
   let deadline=0,sleepTimer,minutesLeft=0,pronouncing=false
   const voices=()=>synth?.getVoices().filter(entry=>/^(zh[-_]CN|zh[-_]Hans|cmn)/i.test(entry.lang))||[]
   function chooseVoice(){
@@ -51,12 +57,37 @@ const narrator=(()=>{
     })
   }
   function setMode(mode){
+    const player=parts.length>0
+    tools.classList.toggle('player',player)
+    tools.setAttribute('aria-label',player?'朗读控制':'阅读工具')
+    if(player){
+      select('#track-title').textContent=current.item.title
+      updatePlayer()
+    }
     label.textContent=mode==='playing'?'暂停':mode==='paused'?'继续':'朗读'
     icon.setAttribute('d',mode==='playing'?pauseIcon:mode==='paused'?playIcon:speaker)
   }
-  function highlight(){
+  function updatePlayer(){
+    speed.textContent=(prefs.rate||1)+'×'
+    previous.disabled=position===0
+    nextLine.disabled=position>=parts.length-1
+    played.max=parts.length
+    played.value=position+1
+  }
+  function step(delta){
+    const index=position+delta
+    if(!parts[index])return
+    const restart=playing
+    pause()
+    active=position=index
+    remember(index)
+    updatePlayer()
+    if(restart)resume()
+    else highlight(true)
+  }
+  function highlight(preview=false){
     document.querySelector('.speaking')?.classList.remove('speaking')
-    if(!playing)return
+    if(!playing&&!preview)return
     const part=parts[active]
     if(!part)return
     const node=part.notice?document.querySelector('.notice'):part.paragraph<0?document.querySelector('article h1'):document.querySelector('#text')?.children[part.paragraph]?.children[part.sentence]
@@ -100,6 +131,7 @@ const narrator=(()=>{
     try{silence.currentTime=0}catch{}
   }
   function finish(){
+    if(parts.every((part,index)=>part.notice||part.paragraph<0||heard.has(index)))reading.complete()
     remember(0)
     const next=current.volume.articles[current.item.n]
     const book=next?current.book:books[books.indexOf(current.book)+1]
@@ -132,6 +164,7 @@ const narrator=(()=>{
     updateMedia()
     highlight()
     releaseAudio()
+    if(!document.hidden)showTools(true)
   }
   function resume(){
     if(playing||!parts.length)return
@@ -178,10 +211,15 @@ const narrator=(()=>{
           active=i
           position=i
           remember(i)
+          updatePlayer()
           highlight()
         }
         speech.onend=()=>{
           if(session!==run)return
+          if(part.paragraph>=0&&!heard.has(i)){
+            heard.add(i)
+            reading.rememberLine(heard)
+          }
           if(i===parts.length-1){finish();return}
           if(i>=position){position=i+1;active=position}
         }
@@ -204,6 +242,8 @@ const narrator=(()=>{
     on('play',resume)
     on('pause',pause)
     on('stop',()=>stop())
+    on('previoustrack',()=>step(-1))
+    on('nexttrack',()=>step(1))
   }
   document.addEventListener('visibilitychange',wake)
   window.addEventListener('focus',wake)
@@ -224,8 +264,10 @@ const narrator=(()=>{
     if(!parts.length)return
     const index=paragraph===undefined?(beginning?0:saved()):parts.findIndex(part=>part.paragraph===paragraph&&part.sentence===sentence)
     startQueue(parts[index]?index:0)
+    if(!beginning)showTools(true)
   }
   function enter(continuous){
+    heard=reading.heardLines()
     if(continuous)start(undefined,undefined,true)
     else setMode(saved()?'paused':'read')
   }
@@ -245,7 +287,20 @@ const narrator=(()=>{
     synth.speak(speech)
   }
   function refresh(){
+    if(parts.length)updatePlayer()
     if(playing){pause();resume()}
+  }
+  speed.onclick=()=>{
+    prefs.rate=rates[(rates.indexOf(prefs.rate||1)+1)%rates.length]
+    persist()
+    refresh()
+  }
+  previous.onclick=()=>step(-1)
+  nextLine.onclick=()=>step(1)
+  document.querySelector('#exit-audio').onclick=()=>{
+    stop()
+    enter(false)
+    button.focus({preventScroll:true})
   }
   button.onclick=()=>{
     if(!current)return
@@ -255,5 +310,5 @@ const narrator=(()=>{
   }
   silence.addEventListener('pause',()=>{if(playing&&silence.paused)pause()})
   window.addEventListener('pagehide',()=>stop())
-  return {stop,highlight,sentences,start,enter,voices,pronounce,endPronunciation,refresh,setTimer,minutes:()=>minutesLeft}
+  return {stop,highlight,sentences,start,enter,voices,pronounce,endPronunciation,refresh,setTimer,minutes:()=>minutesLeft,rates}
 })()
