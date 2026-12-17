@@ -4,6 +4,18 @@
 
 | 词条 | 文件 | 作者 | 许可 | 来源 |
 | --- | --- | --- | --- | --- |
+| 骡子 | mule.jpg | Pacific Southwest Region 5 | [CC BY 2.0](https://creativecommons.org/licenses/by/2.0/) | https://commons.wikimedia.org/wiki/File:Pack_Mules_Waiting_(15755930793).jpg |
+| 衣蛾 | clothes-moth.jpg | Olaf Leillinger | [CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/) | https://commons.wikimedia.org/wiki/File:Tineola.bisselliella.7218.jpg |
+| 枇杷 | loquat.jpg | Aftabbanoori | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | https://commons.wikimedia.org/wiki/File:Loquat-0.jpg |
+| 番茄 | tomato.jpg | Softeis | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | https://commons.wikimedia.org/wiki/File:Tomato_je.jpg |
+| 桃子 | peach.jpg | Kenraiz 等 | 公有领域 | https://commons.wikimedia.org/wiki/File:Illustration_Prunus_persica_clean_no_descr.jpg |
+| 滚珠轴承 | ball-bearing.jpg | Androstachys | [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) | https://commons.wikimedia.org/wiki/File:Wingquist_bearing00.jpg |
+| 潜水艇 | submarine.jpg | General Dynamics Electric Boat / U.S. Navy | 公有领域 | https://commons.wikimedia.org/wiki/File:US_Navy_040730-N-1234E-002_PCU_Virginia_(SSN_774)_returns_to_the_General_Dynamics_Electric_Boat_shipyard.jpg |
+| 水塔 | water-tower.jpg | Wikideas1 | [CC0](https://creativecommons.org/publicdomain/zero/1.0/) | https://commons.wikimedia.org/wiki/File:Mauston_water_tower_with_cellular_tower_on_top.jpg |
+| 圆心、半径和直径 | circle.svg | 自绘 | — | 本项目 |
+| 直线、线段和曲线 | lines.svg | 自绘 | — | 本项目 |
+| 长方形 | rectangle.svg | 自绘 | — | 本项目 |
+| 凸透镜和凹透镜 | lenses.svg | 自绘 | — | 本项目 |
 | 蝼蛄 | gryllotalpa-gryllotalpa.jpg | Eszter Kovács | CC BY-SA 2.0 de | https://commons.wikimedia.org/wiki/File:Gryllotalpa_gryllotalpa_vorne-oben.jpg |
 | 蝗虫 | locust.jpg | Holger Krisp | CC BY 3.0 | https://commons.wikimedia.org/wiki/File:Locusta-migratoria-wanderheuschrecke.jpg |
 | 蚜虫 | aphid.jpg | Alvesgaspar | CC BY-SA 4.0 | https://commons.wikimedia.org/wiki/File:Aphids_September_2008-1.jpg |

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="640" height="400" viewBox="0 0 640 400">
+  <rect width="640" height="400" fill="#faf8ef"/>
+  <g fill="#253e38" font-family="sans-serif" font-size="32">
+    <text x="50" y="77">直线</text><text x="50" y="164">线段</text>
+    <text x="50" y="255">曲线</text><text x="50" y="345">平行线</text>
+  </g>
+  <g fill="none" stroke-width="6" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M204 66H580M222 52L204 66L222 80M562 52L580 66L562 80" stroke="#247865"/>
+    <path d="M240 153H544" stroke="#a74432"/>
+    <path d="M204 244C344 131 440 357 580 244" stroke="#2766a0"/>
+    <path d="M204 341L580 295M204 375L580 329" stroke="#247865"/>
+  </g>
+  <g fill="#a74432"><circle cx="240" cy="153" r="9"/><circle cx="544" cy="153" r="9"/></g>
+</svg>
