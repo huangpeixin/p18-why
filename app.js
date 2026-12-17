@@ -458,14 +458,10 @@ function cover(book){
 function shelf(subject='全部'){
   select('#books').innerHTML=books.filter(book=>subject==='全部'||subject===book.subject).map(book=>`
     <a class="book" href="#${book.id}/1" aria-label="${nameOf(book)}">${cover(book)}</a>`).join('')
-  for(const button of select('#filters').children)button.setAttribute('aria-pressed',button.textContent===subject)
 }
-for(const subject of ['全部',...Object.keys(palette)]){
-  const button=document.createElement('button')
-  button.textContent=subject
-  button.onclick=()=>shelf(subject)
-  select('#filters').append(button)
-}
+const filters=select('#filters')
+for(const subject of Object.keys(palette))filters.add(new Option(subject,subject))
+filters.onchange=()=>shelf(filters.value)
 function showDialog(title,html,search=false){
   select('#heading').textContent=title
   query.hidden=!search
@@ -514,6 +510,7 @@ query.oninput=async()=>{
 }
 select('#saved').onclick=()=>showDialog('我的收藏',Object.entries(prefs.saved).reverse().map(([key,item])=>row(key,item.title,item.name)).join('')||'在阅读页点「收藏」，就能在这里找到喜欢的篇目。')
 select('#shuffle').onclick=async()=>{
+  select('#recent').textContent=''
   try{
     const catalog=await data('catalog')
     const book=books[Math.floor(Math.random()*books.length)]
@@ -685,9 +682,9 @@ async function render(continuous=false,canRetry=true){
     clearTimeout(dismissTimer)
     document.title='十万个为什么 · 少年科学书架'
     if(prefs.recent){
-      select('#start').textContent='继续阅读　→'
+      select('#start small').textContent='继续阅读 · '+prefs.recent.name
       select('#start').href='#'+prefs.recent.key
-      select('#recent').textContent=prefs.recent.name+' · '+prefs.recent.title
+      select('#start strong').textContent=prefs.recent.title
     }
     return
   }

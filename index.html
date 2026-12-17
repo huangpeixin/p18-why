@@ -18,21 +18,25 @@
 <body>
 <header><div class="bar">
   <a class="brand" href="#home"><img src="mark.svg" alt="">少年科学书架</a>
-  <nav><button id="saved">收藏</button><button id="install" hidden>安装</button></nav>
+  <nav><button id="install" hidden>安装</button><button id="saved"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4q0-1 1-1h10q1 0 1 1v17l-6-4-6 4z"/></svg>收藏</button></nav>
   <button id="find" aria-label="搜索全书"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg><span>搜索全书</span><kbd>/</kbd></button>
 </div></header>
 <main>
   <section id="home">
     <div class="hero">
-      <div class="intro">
-        <h1><span>十万个</span><span>为什么</span></h1>
-        <div class="actions"><a class="primary" id="start" href="#动物_1/22">开始阅读　→</a>
-        <button id="shuffle"><svg viewBox="0 0 24 24"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>随机读一篇</button></div>
-        <small id="recent"></small>
-      </div>
-      <figure class="hero-plate"><img class="hero-art" src="pond.webp" alt="一只红蜻蜓飞过盛开的睡莲"></figure>
+      <h1><span>十万个</span><span>为什么</span></h1>
+      <img class="hero-art" src="pond.webp" alt="一只红蜻蜓飞过盛开的睡莲">
+      <a id="start" href="#动物_1/47">
+        <small>开始阅读 · 动物（上）</small>
+        <strong>蜻蜓为什么要“点水”？</strong>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+      </a>
     </div>
-    <div class="shelf-head"><div id="filters" aria-label="按学科筛选"></div></div>
+    <div class="shelf-head">
+      <select id="filters" aria-label="按学科筛选"><option value="全部">全部书籍</option></select>
+      <button id="shuffle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h3c5 0 7 12 12 12h3m-3-3 3 3-3 3M3 18h3q2 0 4-3m4-6q2-3 4-3h3m-3-3 3 3-3 3"/></svg>随机读一篇</button>
+    </div>
+    <small id="recent" role="status"></small>
     <div id="books"></div>
   </section>
   <section id="reader" hidden>
