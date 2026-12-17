@@ -1,0 +1,226 @@
+async function initOffline(){
+  const button=select('#offline')
+  const panel=select('#download-state')
+  const title=select('#download-title')
+  const note=select('#download-note')
+  const count=select('#download-count')
+  const bar=select('#download-bar')
+  const details=panel.querySelector('details')
+  const key='why-full-v3'
+  let running=false,waiting=false,paused=false
+  const requests=new Set()
+
+  function remember(value){
+    try{localStorage.setItem(key,value)}catch{}
+  }
+  function show(label,message,action,errors=[]){
+    panel.hidden=false
+    title.textContent=label
+    note.textContent=message
+    button.hidden=false
+    button.disabled=false
+    button.textContent=action
+    details.hidden=!errors.length
+    details.open=false
+    details.querySelector('pre').textContent=errors.join('\n')
+  }
+  function progress(done,total,unit='项'){
+    bar.hidden=false
+    bar.max=total
+    bar.value=done
+    count.textContent=`${done} / ${total} ${unit} · ${Math.floor(done*100/total)}%`
+  }
+  function stop(){
+    for(const request of requests)request.abort()
+  }
+  function pause(){
+    paused=true
+    waiting=false
+    remember('paused')
+    stop()
+    show('已暂停','已保存的内容会保留。','继续保存')
+    button.disabled=running
+  }
+  function waitForNetwork(){
+    waiting=true
+    stop()
+    show('网络已断开','联网后自动继续，只补齐未保存的内容。','暂停')
+  }
+  function failure(error){
+    if(error.name==='QuotaExceededError')return '存储空间不足，请腾出空间后继续。'
+    if(error.name==='SecurityError'||error.name==='NotAllowedError')return '浏览器未允许本站存储，请检查网站权限。'
+    return error.reason||'无法读写离线内容，请检查浏览器的存储设置。'
+  }
+  async function save(store,file,retry){
+    const controller=new AbortController()
+    requests.add(controller)
+    const timer=setTimeout(()=>controller.abort(),30000)
+    let writing=false
+    try{
+      const response=await fetch(file,{
+        headers:{'X-Book-Download':'1'},signal:controller.signal,cache:retry?'reload':'default'
+      })
+      if(!response.ok){
+        const reason=response.status===404?'服务器上找不到文件':response.status===429?'请求太频繁，请稍后继续':'服务器暂时无法提供文件'
+        throw Object.assign(new Error(`HTTP ${response.status}`),{reason,status:response.status})
+      }
+      if(response.headers.get('content-type')?.includes('text/html')){
+        throw Object.assign(new Error('返回了网页'),{reason:'下载内容格式不对'})
+      }
+      const body=await response.blob()
+      if(!body.size)throw Object.assign(new Error('文件为空'),{reason:'下载内容不完整'})
+      if(controller.signal.aborted)throw new DOMException('下载已取消','AbortError')
+      writing=true
+      clearTimeout(timer)
+      await store.put(file,new Response(body,{headers:{'Content-Type':body.type}}))
+    }catch(error){
+      if(controller.signal.aborted)throw Object.assign(new Error('30 秒超时'),{reason:'下载超时'})
+      if(!writing&&!error.reason)throw Object.assign(new Error(error.message),{reason:'暂时连不上书库'})
+      throw error
+    }finally{
+      clearTimeout(timer)
+      requests.delete(controller)
+    }
+  }
+  async function pictures(store){
+    async function index(file){
+      const response=await store.match(file)
+      const text=await response.text()
+      try{return JSON.parse(text.slice(text.indexOf('=')+1).trimEnd().replace(/;$/,''))}
+      catch{
+        await store.delete(file)
+        throw Object.assign(new Error(file),{reason:'图片目录不完整，请重新获取。'})
+      }
+    }
+    const photos=await index('data/photos.js')
+    const plates=await index('data/illus.js')
+    return [...new Set([
+      ...photos.map(photo=>'assets/photos/'+photo.file),
+      ...Object.values(plates).flatMap(volume=>Object.values(volume).flat().map(picture=>picture.src))
+    ])]
+  }
+  async function run(checkOnly=false){
+    if(running)return
+    running=true
+    paused=false
+    waiting=false
+    if(!checkOnly)remember('saving')
+    show('正在核对已保存内容','','暂停')
+    try{
+      const store=await caches.open(photoStore)
+      const saved=new Set((await store.keys()).map(request=>request.url))
+      const core=['catalog','words','concepts',...books.map(book=>'vols/'+book.id),'search','photos','illus'].map(name=>`data/${name}.js`)
+      const failures=new Map()
+      let fatal
+      const stopped=()=>paused||waiting||fatal
+      const missing=file=>!saved.has(new URL(file,location.href).href)
+      async function batch(files,label,unit){
+        let pending=files.filter(missing)
+        let done=files.length-pending.length
+        if(stopped()||!pending.length)return
+        progress(done,files.length,unit)
+        if(checkOnly){pause();return}
+        if(!navigator.onLine){waitForNetwork();return}
+        const hint=unit==='张'?'正文已保存，可先离线阅读。':'先保存正文和目录，再保存图片。'
+        show(label,hint,'暂停')
+        let consecutive=0,lastWrite=Date.now()
+        for(let attempt=0;attempt<3&&pending.length&&!stopped();attempt++){
+          if(attempt){
+            note.textContent=`${failure(failures.get(pending[0]))} · 正在重试 ${pending.length} 项（${attempt}/2）`
+            await new Promise(resolve=>setTimeout(resolve,attempt*1000))
+          }
+          async function worker(){
+            while(pending.length&&!stopped()){
+              const file=pending.shift()
+              try{
+                await save(store,file,attempt)
+                failures.delete(file)
+                consecutive=0
+                lastWrite=Date.now()
+                if(!failures.size&&note.textContent!==hint)note.textContent=hint
+                progress(++done,files.length,unit)
+              }catch(error){
+                if(stopped())return
+                if(!navigator.onLine){waitForNetwork();return}
+                failures.set(file,error)
+                if(!error.reason||error.status===429||++consecutive>=10){
+                  fatal=error
+                  stop()
+                  return
+                }
+                note.textContent=`${failure(error)} · ${failures.size} 项待补，继续保存其余内容`
+              }
+            }
+          }
+          const slow=setInterval(()=>{
+            if(!stopped()&&!failures.size&&Date.now()-lastWrite>6000){
+              note.textContent='下载较慢，单个文件超过 30 秒会自动重试。'
+            }
+          },1000)
+          try{await Promise.all(Array.from({length:attempt?2:5},worker))}
+          finally{clearInterval(slow)}
+          pending=[...failures.keys()].filter(file=>failures.get(file).status!==404)
+        }
+        if(paused||waiting)return
+        if(failures.size){
+          const reason=failure(fatal||failures.values().next().value)
+          const remaining=files.length-done
+          remember('retry')
+          show(unit==='张'?`正文已保存，还差 ${remaining} 张图`:`还有 ${remaining} 项书稿未保存`,
+            reason,'继续保存',[...failures].map(([file,error])=>`${file} · ${error.name} ${error.message}`))
+        }
+      }
+      await batch(core,'正在保存正文和目录','项')
+      if(stopped()||failures.size)return
+      const images=await pictures(store)
+      await batch(images,'正在保存图片','张')
+      if(stopped()||failures.size)return
+      const all=core.concat(images)
+      const verified=new Set((await store.keys()).map(request=>request.url))
+      if(stopped())return
+      const lost=all.filter(file=>!verified.has(new URL(file,location.href).href))
+      if(lost.length){
+        progress(all.length-lost.length,all.length)
+        remember('retry')
+        show('保存后有文件缺失',`本机还缺 ${lost.length} 项，请检查可用空间。`,'继续保存',lost)
+        return
+      }
+      remember(String(all.length))
+      panel.hidden=true
+      button.disabled=true
+      button.textContent='全书已离线保存'
+    }catch(error){
+      if(!paused&&!waiting){
+        remember('retry')
+        show('保存中断',failure(error),'继续保存',[String(error)])
+      }
+    }finally{
+      running=false
+      if(paused)button.disabled=false
+      if(waiting&&navigator.onLine)run()
+    }
+  }
+  button.hidden=false
+  button.disabled=true
+  button.textContent='正在准备离线阅读…'
+  let timer
+  try{
+    if(!('caches' in window))throw new DOMException('Cache Storage 不可用','SecurityError')
+    await Promise.race([
+      navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready),
+      new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(new Error('离线阅读初始化超时')),30000)})
+    ])
+  }catch(error){
+    show('离线阅读未就绪',error.name==='SecurityError'?failure(error):'书架未能离线保存，请联网重试。','重试',[String(error)])
+    button.onclick=()=>initOffline()
+    return
+  }finally{clearTimeout(timer)}
+  button.disabled=false
+  button.textContent='离线保存全书（约 96 MB）'
+  button.onclick=()=>running||waiting?pause():run()
+  window.addEventListener('offline',()=>{if(running&&!paused)waitForNetwork()})
+  window.addEventListener('online',()=>{if(waiting)run()})
+  let state
+  try{state=localStorage.getItem(key)}catch{}
+  if(state)run(state==='paused'||state==='retry')
+}

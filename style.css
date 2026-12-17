@@ -54,6 +54,18 @@ footer{margin-top:64px;padding:24px 2px 34px;border-top:1px solid var(--rule);ju
 footer a,#pager a,article a,#install,#offline{color:var(--jade)}
 #install,#offline{min-height:44px}
 #offline:disabled{cursor:default;color:var(--muted)}
+#download{display:flex;align-items:center;gap:20px;max-width:100%}
+#download:has(#download-state:not([hidden])){width:min(100%,460px)}
+#download-state{flex:1;min-width:0;color:var(--muted);line-height:1.6}
+#download-state>div:first-child{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}
+#download-title{font-size:14px;color:var(--ink)}
+#download-count{font-variant-numeric:tabular-nums}
+#download-bar{display:block;width:100%;height:5px;accent-color:var(--jade);margin:8px 0;border:0;border-radius:5px;overflow:hidden;background:var(--rule)}
+#download-bar::-webkit-progress-bar{background:var(--rule)}
+#download-bar::-webkit-progress-value{background:var(--jade)}
+#download summary{cursor:pointer;margin-top:4px;color:var(--jade)}
+#download pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:8em;overflow:auto}
+#offline{flex:none;min-width:44px}
 body:has(#reader:not([hidden])) footer{display:none}
 @media(display-mode:standalone){#install{display:none}}
 #reader{max-width:700px;margin:auto;padding-bottom:calc(124px + env(safe-area-inset-bottom))}

@@ -14,6 +14,7 @@
 <script defer src="listen.js"></script>
 <script defer src="terms.js"></script>
 <script defer src="reading.js"></script>
+<script defer src="offline.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
@@ -61,7 +62,19 @@
   </section>
   <noscript>请开启 JavaScript 阅读电子书。</noscript>
 </main>
-<footer><span>少年儿童出版社 · 1980 年代版</span><button id="install" hidden>安装到桌面</button><button id="offline" aria-live="polite" hidden>离线保存全书（约 96 MB）</button></footer>
+<footer>
+  <span>少年儿童出版社 · 1980 年代版</span>
+  <button id="install" hidden>安装到桌面</button>
+  <div id="download">
+    <div id="download-state" hidden>
+      <div><strong id="download-title" role="status"></strong><span id="download-count"></span></div>
+      <progress id="download-bar" aria-label="全书离线保存进度" hidden></progress>
+      <div id="download-note"></div>
+      <details hidden><summary>查看详情</summary><pre></pre></details>
+    </div>
+    <button id="offline" hidden>离线保存全书（约 96 MB）</button>
+  </div>
+</footer>
 <dialog aria-labelledby="heading">
   <div class="dialog-top"><h2 id="heading"></h2><button id="close" aria-label="关闭">×</button></div>
   <input id="query" type="search" placeholder="输入题目或正文关键词" aria-label="搜索关键词" autocomplete="off">

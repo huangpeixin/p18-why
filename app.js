@@ -248,7 +248,6 @@ lightbox.onclick=event=>{
 }
 lightbox.addEventListener('close',()=>{galleryToken++;lightboxPhoto.removeAttribute('src')})
 const install=select('#install')
-const offline=select('#offline')
 let promptInstall
 window.addEventListener('beforeinstallprompt',event=>{
   event.preventDefault()
@@ -272,67 +271,7 @@ install.onclick=async()=>{
 }
 if(location.protocol!=='file:'&&'serviceWorker' in navigator&&window.isSecureContext){
   install.hidden=!!navigator.standalone||matchMedia('(display-mode: standalone)').matches
-  navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(async()=>{
-    if(!('caches' in window))return
-    await navigator.serviceWorker.ready
-    offline.hidden=false
-    const savedCount=Number(localStorage.getItem('why-full-v3'))
-    if(savedCount){
-      const store=await caches.open(photoStore)
-      const saved=new Set((await store.keys()).map(request=>request.url))
-      const files=await offlineFiles()
-      if(files.every(file=>saved.has(new URL(file,location.href).href)))markSaved()
-      else if(navigator.onLine&&!offline.disabled)offline.click()
-    }
-  }).catch(()=>{})
-}
-function markSaved(){
-  offline.disabled=true
-  offline.textContent='全书已离线保存'
-}
-async function offlineFiles(){
-    const illustrations=await data('illus')
-    const photos=await data('photos')
-    if(!Array.isArray(photos))throw new Error()
-    const files=['words','search','catalog','concepts','illus','photos',...books.map(book=>'vols/'+book.id)].map(name=>`data/${name}.js`)
-    for(const volume of Object.values(illustrations)){
-      for(const pictures of Object.values(volume)){
-        for(const picture of pictures)files.push(picture.src)
-      }
-    }
-    for(const photo of photos||[])files.push('assets/photos/'+photo.file)
-    return files
-}
-offline.onclick=async()=>{
-  offline.disabled=true
-  offline.textContent='正在准备书库…'
-  try{
-    const store=await caches.open(photoStore)
-    const files=await offlineFiles()
-    const saved=new Set((await store.keys()).map(request=>request.url))
-    const pending=files.filter(file=>!saved.has(new URL(file,location.href).href))
-    let completed=files.length-pending.length
-    let failed=false
-    async function download(){
-      while(pending.length&&!failed){
-        const file=pending.shift()
-        try{
-          const response=await fetch(file,{headers:{'X-Book-Download':'1'},signal:AbortSignal.timeout(30000)})
-          if(!response.ok)throw new Error()
-          await store.put(file,response)
-          completed++
-          offline.textContent=`正在保存 ${Math.floor(100*completed/files.length)}%`
-        }catch{failed=true}
-      }
-    }
-    await Promise.all(Array.from({length:6},download))
-    if(failed)throw new Error()
-    markSaved()
-    try{localStorage.setItem('why-full-v3',String(files.length))}catch{}
-  }catch{
-    offline.disabled=false
-    offline.textContent='保存中断，检查网络和空间后点此继续'
-  }
+  initOffline()
 }
 window.SWHY_VOL={}
 const prefix = '《十万个为什么》'
