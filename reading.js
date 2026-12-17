@@ -43,7 +43,7 @@ const reading=(()=>{
     lastTick=now
     if(!ready||document.hidden||dialog.open||lightbox.open||!objectCard.hidden||tools.classList.contains('player'))return
     elapsed+=delta
-    if(elapsed>=required&&select('#text').getBoundingClientRect().bottom<=innerHeight+2)complete()
+    if(elapsed>=required&&(pages.active?pages.textEnd():select('#text').getBoundingClientRect().bottom<=innerHeight+2))complete()
   }
   function status(book){
     const volume=record(book.id)
@@ -79,6 +79,7 @@ const reading=(()=>{
     select('meta[name="theme-color"]').content=dark?'#172420':'#f8f6ec'
   }
   function anchor(){
+    if(pages.active)return pages.anchor()
     const nodes=article.querySelectorAll('#text>p>span')
     let low=0,high=nodes.length
     while(low<high){
@@ -95,12 +96,14 @@ const reading=(()=>{
     try{localStorage.setItem('why-page:'+current.key,JSON.stringify(anchor()))}catch{}
   }
   function update(){
+    if(pages.active)return
     const end=article.offsetTop+article.offsetHeight-innerHeight
     progress.style.transform=`scaleX(${end<=0?1:Math.min(1,Math.max(0,scrollY/end))})`
   }
   function restore(place){
+    if(pages.layout(place))return
     const node=place&&article.querySelectorAll('#text>p>span')[place.index]
-    if(place?.scroll>0)scrollTo(0,node?scrollY+node.getBoundingClientRect().top-place.top:place.scroll)
+    if(place?.scroll>0||place?.page>0)scrollTo(0,node?scrollY+node.getBoundingClientRect().top-(place.top??64):place.scroll||0)
     update()
   }
   function enter(continuous){
@@ -118,11 +121,12 @@ const reading=(()=>{
     let place
     if(!continuous)try{place=JSON.parse(localStorage.getItem('why-page:'+current.key))}catch{}
     restore(place)
-    if(prefs.lookup)data('words').catch(()=>{})
+    if(prefs.lookup)terms.prepare()
   }
   function leave(){
     clearInterval(clock)
     save()
+    pages.leave()
     ready=false
     cancel()
     lookupToken++
@@ -140,18 +144,20 @@ const reading=(()=>{
   }
   function settings(){
     showDialog('阅读设置',`<div class="settings">
+      <label>翻页方式<select id="layout">${options([['scroll','上下滚动'],['book','书本翻页']],prefs.layout||'scroll')}</select></label>
       <label>字号<select id="size">${options([[3,'小'],[0,'标准'],[1,'大'],[2,'特大']],prefs.size)}</select></label>
       <label>外观<select id="theme">${options([['','跟随系统'],['light','日间'],['dark','夜间']],prefs.theme||'')}</select></label>
       <label>拼音<input type="checkbox" id="py" ${prefs.py?'checked':''}></label>
       <label>词语点读<input type="checkbox" id="lookup" ${prefs.lookup?'checked':''}></label>
-      <small>轻点词语听读音，带虚线的词还能看图。</small>
+      <small>开启点读后，轻点词语听读音、看释义。虚线下的词还有配图。</small>
     </div>`)
+    select('#layout').onchange=event=>reflow(()=>{prefs.layout=event.target.value})
     select('#size').onchange=event=>reflow(()=>{prefs.size=Number(event.target.value);setSize()})
     select('#py').onchange=event=>reflow(()=>{prefs.py=event.target.checked;body()})
     select('#theme').onchange=event=>{prefs.theme=event.target.value;theme();persist()}
     select('#lookup').onchange=event=>{
       reflow(()=>{prefs.lookup=event.target.checked;body()})
-      if(prefs.lookup)data('words').catch(()=>{})
+      if(prefs.lookup)terms.prepare()
     }
   }
   function audioSettings(){
@@ -181,24 +187,33 @@ const reading=(()=>{
     select('#repeat').onclick=()=>narrator.pronounce(word)
     narrator.pronounce(word)
     const definition=select('.definition')
-    definition.textContent=terms.glossary[word]||''
+    const chars=[...new Set([...word].filter(char=>/[\u4e00-\u9fff]/.test(char)))]
+    const single=word.length===1
+    const active=()=>token===lookupToken&&dialog.open&&definition.isConnected
+    definition.textContent='正在查词…'
+    const dictionary=data('words')
+    if(!single){
+      terms.meaning(word).then(async meaning=>{
+        if(!meaning){
+          const words=await dictionary
+          const entry=chars.flatMap(char=>(words[char]||'').split('\n')).find(line=>line.startsWith(`〔${word}〕`))
+          meaning=entry?.slice(word.length+2)
+        }
+        if(active())definition.textContent=meaning||'暂未收录这个词。可展开下方单字查看字义。'
+      }).catch(()=>{if(active())definition.textContent='词典暂时无法加载，请联网后重试。'})
+    }
     try{
-      const words=await data('words')
-      if(token!==lookupToken||!dialog.open)return
-      const chars=[...new Set([...word].filter(char=>/[\u4e00-\u9fff]/.test(char)))]
+      const words=await dictionary
+      if(!active())return
       const meaning=char=>words[char]||'字典暂未收录这个字。'
-      if(chars.length===1){definition.textContent=meaning(chars[0]);return}
-      if(!definition.textContent){
-        const entry=chars.flatMap(char=>meaning(char).split('\n')).find(line=>line.startsWith(`〔${word}〕`))
-        if(entry)definition.textContent=entry.slice(word.length+2)
-      }
+      if(single){definition.textContent=meaning(word);return}
       for(const char of chars){
         const details=document.createElement('details')
         details.innerHTML=`<summary>${char}</summary>${escapeText(meaning(char))}`
         details.ontoggle=()=>{if(details.open&&token===lookupToken)narrator.pronounce(char)}
         select('#characters').append(details)
       }
-    }catch{if(token===lookupToken&&!definition.textContent)definition.textContent='字典暂时无法加载，请联网后再试。'}
+    }catch{if(active()&&single)definition.textContent='字典暂时无法加载，请联网后再试。'}
   }
   function cancel(){
     clearTimeout(gesture?.timer)
@@ -254,6 +269,7 @@ const reading=(()=>{
       held=true
       const direction=distance<0?1:-1
       if(photo){movePhoto(direction);return}
+      if(pages.active){pages.turn(direction);return}
       const next=current.item.n+direction
       if(current.volume.articles[next-1])location.hash=current.book.id+'/'+next
     })

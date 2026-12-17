@@ -127,7 +127,16 @@ async function showObject(button){
   const replay=select('#word-audio')
   replay.hidden=!prefs.lookup
   replay.onclick=()=>narrator.pronounce(word)
-  if(prefs.lookup)narrator.pronounce(word)
+  if(prefs.lookup){
+    narrator.pronounce(word)
+    terms.meaning(word).then(meaning=>{
+      if(token!==photoToken||activeObject!==button||!meaning)return
+      select('#object-note').textContent=meaning
+      positionObject()
+    }).catch(()=>{
+      if(token===photoToken&&!row.note)select('#object-note').textContent='词典暂时无法加载，请联网后重试。'
+    })
+  }
   const credit=select('#object-credit')
   credit.textContent=''
   const label=`图：${row.author||'Wikimedia Commons'} · ${row.license||''}`
@@ -190,6 +199,7 @@ article.addEventListener('click',event=>{
   if(object){showObject(object);return}
   if(dismissedCard)return
   if(event.target.closest('a,button,details')||!window.getSelection()?.isCollapsed)return
+  if(pages.active&&pages.edge(event.clientX))return
   showTools(tools.classList.contains('tucked'))
 })
 document.addEventListener('pointerdown',event=>{
@@ -398,7 +408,7 @@ async function fetchData(file){
   const script=document.createElement('script')
   let timer
   try{
-    if(!['search','catalog','illus','concepts','photos','words'].includes(file)&&!books.some(book=>file==='vols/'+book.id))throw new Error()
+    if(!['search','catalog','illus','concepts','photos','words','meanings'].includes(file)&&!books.some(book=>file==='vols/'+book.id))throw new Error()
     await new Promise((resolve,reject)=>{
       timer=setTimeout(reject,30000)
       script.onload=resolve
@@ -459,7 +469,7 @@ dialog.onclick=event=>{
 }
 dialog.onclose=()=>{
   searchToken++
-  if(!select('#reader').hidden)showTools(true)
+  if(!select('#reader').hidden)showTools(!pages.active)
 }
 select('#find').onclick=()=>showDialog('搜索全书','',true)
 document.onkeydown=event=>{
@@ -668,7 +678,7 @@ async function render(continuous=false,canRetry=true){
     if(prefs.saved[key])prefs.saved[key]=prefs.recent
     document.title=item.title+' · 十万个为什么'
     tools.hidden=false
-    showTools(true)
+    showTools(prefs.layout!=='book')
     const notice=reading.notice(book,item)
     article.innerHTML=`<div class="chapter-heading" style="--color:${book.color}"><svg aria-hidden="true" viewBox="0 0 100 100">${book.drawing}</svg>${nameOf(book)}<span>第 ${item.n} 篇</span></div>
       <h1>${escapeText(item.title)}</h1>${notice?`<small class="notice">${escapeText(notice)}</small>`:''}<div id="text"></div><div id="pictures"></div><div id="notes"></div>`

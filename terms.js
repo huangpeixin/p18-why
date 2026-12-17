@@ -96,7 +96,7 @@ const terms=(()=>{
     太阳系:'太阳和围绕它运行的行星、卫星等天体组成的系统。'
   }
   const vocabulary=`身体 表面 表皮 吸血 收缩 保护 状态 破坏 吸住 真空 脱落 黏液 粘液 接触 形成 突然 袭击 物体 为什么 什么 时候 原来 因为 所以 如果 怎样 怎么 这样 那么 这个 那个 一种 一个 紧紧 立刻 附近 容易 发现 科学 动物 植物 昆虫 幼虫 幼体 成虫 变态 产卵 孵化 雌雄 雌性 雄性 雄蚊 雌蚊 鱼类 哺乳动物 脊椎动物 无脊椎动物 两栖动物 爬行动物 单细胞 多细胞 微生物 原生动物 腔肠动物 细胞膜 细胞壁 细胞质 细胞分裂 核酸 染色体 遗传基因 叶绿素 二氧化碳 一氧化碳 氧气 氢气 氮气 空气 温度 湿度 降水量 水循环 太阳光 太阳能 光年 自转 公转 万有引力 大气压 大气层 大气压力 海平面 地壳 地幔 地震 地震波 地心引力 磁场 磁力线 电流 电压 电阻 电路 电荷 电磁波 电磁感应 静电 杠杆 摩擦力 加速度 作用力 反作用力 重力 浮力 压强 密度 热量 热传导 折射 反射 透镜 凸透镜 凹透镜 超声波 声波 化学反应 化合物 混合物 原子 原子核 分子 电子 元素周期表 溶解 溶液 结晶 平方根 质数 约数 公约数 倍数 公倍数 最大公约数 最小公倍数 平行线 直线 半径 直径 圆周率 长方形 多边形 正比例 反比例 百分数 分数 小数 血管 血液 血液循环 神经系统 消化系统 呼吸系统 呼吸道 淋巴液 免疫力 蛋白质 维生素 碳水化合物 新陈代谢`.split(' ')
-  const preferred=new RegExp([...Object.keys(glossary),...vocabulary,'又名','花露水','露水','圆柱细胞','细胞分泌物','细胞分裂','动植物','电子显微镜','电磁波','金属丝','长方体','滚珠轴承','蚊虫','体温计'].sort((left,right)=>right.length-left.length).join('|'),'g')
+  const preferred=new RegExp([...Object.keys(glossary),...vocabulary,'又名','花露水','露水','圆柱细胞','细胞分泌物','细胞分裂','动植物','电子显微镜','电磁波','金属丝','长方体','滚珠轴承','蚊虫','体温计','口器','水生植物','水生动物','紫外线','摩擦阻力','消化液','向光性','向地性'].sort((left,right)=>right.length-left.length).join('|'),'g')
   function applies(word,text,index){
     const after=text.slice(index+word.length,index+word.length+2)
     if(word==='圆柱'&&/^(细胞|镜)/.test(after))return false
@@ -142,5 +142,18 @@ const terms=(()=>{
       return `<span data-sound="${escapeText(sounds.join(' '))}" data-word="${escapeText(word)}">${html}</span>`
     }).join('')
   }
-  return {illustrated,split,glossary,render,applies}
+  async function meaning(word){
+    if(glossary[word])return glossary[word]
+    const entries=await data('meanings')
+    if(entries[word])return entries[word]
+    if(word.length>2){
+      const root=word.replace(/[了的地着过们]$/,'')
+      if(entries[root])return `“${root}”指${entries[root]}`
+    }
+    return ''
+  }
+  function prepare(){
+    for(const file of ['meanings','words'])data(file).catch(()=>{})
+  }
+  return {illustrated,split,meaning,prepare,render,applies}
 })()

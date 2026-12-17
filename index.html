@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="style.css">
 <script defer src="listen.js"></script>
 <script defer src="terms.js"></script>
+<script defer src="pages.js"></script>
 <script defer src="reading.js"></script>
 <script defer src="offline.js"></script>
 <script defer src="app.js"></script>
@@ -57,7 +58,16 @@
       <button id="settings" aria-label="阅读设置"><b aria-hidden="true">Aa</b>阅读</button>
     </nav>
     <div id="message" role="status"></div>
-    <article id="article"></article>
+    <div id="paper">
+      <div id="running-head"><a href="#home">十万个为什么</a><button id="page-chapter"></button></div>
+      <div id="leaf"><article id="article"></article></div>
+      <div id="turning-leaf" aria-hidden="true"></div>
+      <nav id="turn" aria-label="翻页">
+        <button id="previous-page" aria-label="上一页">←</button>
+        <button id="folio" aria-label="显示阅读工具"></button>
+        <button id="next-page" aria-label="下一页">→</button>
+      </nav>
+    </div>
     <div id="pager"></div>
   </section>
   <noscript>请开启 JavaScript 阅读电子书。</noscript>

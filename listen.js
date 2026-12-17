@@ -94,6 +94,7 @@ const narrator=(()=>{
     if(!node)return
     node.classList.add('speaking')
     if(document.hidden)return
+    if(pages.active){pages.follow(node);return}
     const bounds=node.getBoundingClientRect()
     if(bounds.top<64||bounds.top>innerHeight*.7){
       window.scrollBy({top:bounds.top-90,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})

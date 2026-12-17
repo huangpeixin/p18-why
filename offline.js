@@ -109,7 +109,7 @@ async function initOffline(){
     try{
       const store=await caches.open(photoStore)
       const saved=new Set((await store.keys()).map(request=>request.url))
-      const core=['catalog','words','concepts',...books.map(book=>'vols/'+book.id),'search','photos','illus'].map(name=>`data/${name}.js`)
+      const core=['catalog','words','meanings','concepts',...books.map(book=>'vols/'+book.id),'search','photos','illus'].map(name=>`data/${name}.js`)
       const failures=new Map()
       let fatal
       const stopped=()=>paused||waiting||fatal
