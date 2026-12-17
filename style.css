@@ -224,7 +224,13 @@ body:has(dialog[open]){overflow:hidden}
 .settings input{width:21px;height:21px}
 .settings small{display:block;margin-top:16px}
 .definition{line-height:2;white-space:pre-line}
-#repeat{padding:10px 0;color:var(--jade)}
+#repeat,#word-audio{display:inline-flex;align-items:center;gap:12px;min-height:44px;color:var(--jade)}
+#word-audio{margin-left:auto;padding:0 10px}
+#characters{margin-top:12px}
+#characters details{padding:10px 0;white-space:pre-line}
+#characters summary{font:700 20px/1.6 var(--serif)}
+#object-note:empty,#object-credit:empty{display:none}
+#text [data-sound]:active{background:color-mix(in srgb,var(--jade) 14%,transparent)}
 #gallery{display:flex;align-items:center;justify-content:center;gap:16px;position:fixed;inset:auto 0 max(8px,env(safe-area-inset-bottom));font-size:14px}
 #gallery button{width:44px;height:44px;font:28px/1 sans-serif}
 #lightbox img{max-height:calc(100dvh - 142px)}

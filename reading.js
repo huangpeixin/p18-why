@@ -143,8 +143,8 @@ const reading=(()=>{
       <label>字号<select id="size">${options([[3,'小'],[0,'标准'],[1,'大'],[2,'特大']],prefs.size)}</select></label>
       <label>外观<select id="theme">${options([['','跟随系统'],['light','日间'],['dark','夜间']],prefs.theme||'')}</select></label>
       <label>拼音<input type="checkbox" id="py" ${prefs.py?'checked':''}></label>
-      <label>生字点读<input type="checkbox" id="lookup" ${prefs.lookup?'checked':''}></label>
-      <small>开启点读后，轻点汉字查字义。</small>
+      <label>词语点读<input type="checkbox" id="lookup" ${prefs.lookup?'checked':''}></label>
+      <small>轻点词语听读音，带虚线的词还能看图。</small>
     </div>`)
     select('#size').onchange=event=>reflow(()=>{prefs.size=Number(event.target.value);setSize()})
     select('#py').onchange=event=>reflow(()=>{prefs.py=event.target.checked;body()})
@@ -174,17 +174,31 @@ const reading=(()=>{
   }
   async function lookup(node){
     const token=++lookupToken
-    const char=node.textContent
+    const word=node.dataset.word
     const sound=node.dataset.sound
     closeObject()
-    showDialog(char+'　'+sound,'正在查字…')
-    narrator.pronounce(char)
+    showDialog(word,`<button id="repeat" aria-label="再听一遍">${escapeText(sound)}<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button><div class="definition"></div><div id="characters"></div>`)
+    select('#repeat').onclick=()=>narrator.pronounce(word)
+    narrator.pronounce(word)
+    const definition=select('.definition')
+    definition.textContent=terms.glossary[word]||''
     try{
       const words=await data('words')
       if(token!==lookupToken||!dialog.open)return
-      results.innerHTML=`<div class="definition">${escapeText(words[char]||'字典暂未收录这个字。')}</div><button id="repeat">再听一遍</button>`
-      select('#repeat').onclick=()=>narrator.pronounce(char)
-    }catch{if(token===lookupToken)results.textContent='字典暂时无法加载，请联网后再试。'}
+      const chars=[...new Set([...word].filter(char=>/[\u4e00-\u9fff]/.test(char)))]
+      const meaning=char=>words[char]||'字典暂未收录这个字。'
+      if(chars.length===1){definition.textContent=meaning(chars[0]);return}
+      if(!definition.textContent){
+        const entry=chars.flatMap(char=>meaning(char).split('\n')).find(line=>line.startsWith(`〔${word}〕`))
+        if(entry)definition.textContent=entry.slice(word.length+2)
+      }
+      for(const char of chars){
+        const details=document.createElement('details')
+        details.innerHTML=`<summary>${char}</summary>${escapeText(meaning(char))}`
+        details.ontoggle=()=>{if(details.open&&token===lookupToken)narrator.pronounce(char)}
+        select('#characters').append(details)
+      }
+    }catch{if(token===lookupToken&&!definition.textContent)definition.textContent='字典暂时无法加载，请联网后再试。'}
   }
   function cancel(){
     clearTimeout(gesture?.timer)

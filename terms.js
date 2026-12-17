@@ -1,0 +1,121 @@
+const terms=(()=>{
+  const aliases={
+    屎壳郎:[['屎克螂','shǐ kè láng']],
+    蚊子:[['蚊虫','wén chóng']],
+    温度计:[['寒暑表','hán shǔ biǎo'],['温度表','wēn dù biǎo']],
+    甘薯:[['山芋','shān yù'],['白薯','bái shǔ'],['蕃薯','fān shǔ']],
+    玉米:[['玉蜀黍','yù shǔ shǔ']],
+    向日葵:[['葵花','kuí huā']],
+    花生:[['落花生','luò huā shēng']],
+    酵母菌:[['酵母','jiào mǔ']],
+    圆柱体:[['圆柱','yuán zhù']],
+    正方体:[['正六面体','zhèng liù miàn tǐ']],
+    宇宙飞船:[['飞船','fēi chuán']],
+    显微镜:[['光学显微镜','guāng xué xiǎn wēi jìng']],
+    望远镜:[['天文望远镜','tiān wén wàng yuǎn jìng']],
+    电池:[['干电池','gān diàn chí']],
+    水稻:[['稻子','dào zi']],
+    竹子:[['毛竹','máo zhú']],
+    鸽子:[['家鸽','jiā gē']],
+    蟋蟀:[['蛐蛐','qū qu']]
+  }
+  const plates={
+    动物_1:[
+      ['海蜇','hǎi zhé','016_0'],['蜉蝣','fú yóu','087_0'],['菜粉蝶','cài fěn dié','133_0'],
+      ['桑叶','sāng yè','134_0'],['侧线','cè xiàn','189_0','动物'],['魟','hóng','211_0'],
+      ['黄鳝','huáng shàn','229_0'],['比目鱼','bǐ mù yú','241_0']
+    ],
+    动物_2:[
+      ['大雁','dà yàn','075_0'],['母鸡','mǔ jī','107_0'],['小鸡','xiǎo jī','117_0'],
+      ['乳牛','rǔ niú','140_0'],['奶牛','nǎi niú','140_0'],['老鼠','lǎo shǔ','159_0'],
+      ['雪豹','xuě bào','222_0'],['猴子','hóu zi','230_0']
+    ],
+    植物_1:[
+      ['根系','gēn xì','030_0','植物'],['鸡血藤','jī xuè téng','126_0'],['大立菊','dà lì jú','195_0'],
+      ['盆景','pén jǐng','204_1'],['黄连','huáng lián','222_0','植物'],['甘草','gān cǎo','225_0'],
+      ['石花菜','shí huā cài','252_0']
+    ],
+    植物_2:[
+      ['漆树','qī shù','124_0'],['桑树','sāng shù','127_0'],['檀香树','tán xiāng shù','133_0'],
+      ['无花果','wú huā guǒ','166_1'],['西瓜','xī guā','182_1'],['菠萝','bō luó','186_1'],
+      ['波罗','bō luó','186_1','植物'],['波罗蜜','bō luó mì','188_0'],['菠萝蜜','bō luó mì','188_0'],
+      ['杧果','máng guǒ','189_0'],['芒果','máng guǒ','189_0'],['萝卜','luó bo','200_0'],
+      ['洋葱','yáng cōng','206_0'],['森林','sēn lín','256_0'],['黑光灯','hēi guāng dēng','251_0']
+    ],
+    物理_1:[
+      ['汽车','qì chē','023_0'],['车轮','chē lún','039_0'],['剪刀','jiǎn dāo','087_0'],
+      ['锯子','jù zi','089_0'],['拱桥','gǒng qiáo','098_0'],['胶合板','jiāo hé bǎn','123_0'],
+      ['火箭','huǒ jiàn','158_0'],['电子琴','diàn zǐ qín','191_0'],['回音壁','huí yīn bì','212_0']
+    ],
+    物理_2:[['暖气片','nuǎn qì piàn','032_0'],['透光镜','tòu guāng jìng','079_0']],
+    地学_1:[['地震带','dì zhèn dài','075_0'],['山崩','shān bēng','091_0'],['绿洲','lǜ zhōu','234_0']],
+    气象_1:[['冻雨','dòng yǔ','161_0']],
+    化学_1:[['打火机','dǎ huǒ jī','177_0'],['棕色瓶','zōng sè píng','192_0']]
+  }
+  function illustrated(rows){
+    const entries=rows.map(row=>aliases[row.name]?{...row,forms:[...row.forms,...aliases[row.name]]}:row)
+    for(const [volume,images] of Object.entries(plates)){
+      for(const [name,py,page,subject] of images){
+        entries.push({name,forms:[[name,py]],plate:`assets/illus/${volume}/p${page}.jpg`,only:subject?[subject]:null})
+      }
+    }
+    return entries
+  }
+  const glossary={
+    吸盘:'能紧贴在物体表面、帮助附着的盘状结构。',
+    角质膜:'覆盖在身体表面、起保护作用的一层薄膜。',
+    真空:'几乎没有空气或其他物质的空间。',
+    细胞:'构成生物体的基本单位。',
+    分泌:'细胞把产生的物质释放出来的过程。',
+    皮肤:'包在身体表面、保护身体的组织。',
+    触角:'长在昆虫等动物头部、帮助感受周围环境的器官。',
+    光合作用:'绿色植物等利用光能，把水和二氧化碳等转化为有机物的过程。',
+    蒸发:'液体从表面变成气体的过程。',
+    水蒸气:'气态的水，本身看不见。',
+    太阳系:'太阳和围绕它运行的行星、卫星等天体组成的系统。'
+  }
+  const vocabulary=`身体 表面 表皮 吸血 收缩 保护 状态 破坏 吸住 真空 脱落 黏液 粘液 接触 形成 突然 袭击 物体 为什么 什么 时候 原来 因为 所以 如果 怎样 怎么 这样 那么 这个 那个 一种 一个 紧紧 立刻 附近 容易 发现 科学 动物 植物 昆虫 幼虫 幼体 成虫 变态 产卵 孵化 雌雄 雌性 雄性 雄蚊 雌蚊 鱼类 哺乳动物 脊椎动物 无脊椎动物 两栖动物 爬行动物 单细胞 多细胞 微生物 原生动物 腔肠动物 细胞膜 细胞壁 细胞质 细胞分裂 核酸 染色体 遗传基因 叶绿素 二氧化碳 一氧化碳 氧气 氢气 氮气 空气 温度 湿度 降水量 水循环 太阳光 太阳能 光年 自转 公转 万有引力 大气压 大气层 大气压力 海平面 地壳 地幔 地震 地震波 地心引力 磁场 磁力线 电流 电压 电阻 电路 电荷 电磁波 电磁感应 静电 杠杆 摩擦力 加速度 作用力 反作用力 重力 浮力 压强 密度 热量 热传导 折射 反射 透镜 凸透镜 凹透镜 超声波 声波 化学反应 化合物 混合物 原子 原子核 分子 电子 元素周期表 溶解 溶液 结晶 平方根 质数 约数 公约数 倍数 公倍数 最大公约数 最小公倍数 平行线 直线 半径 直径 圆周率 长方形 多边形 正比例 反比例 百分数 分数 小数 血管 血液 血液循环 神经系统 消化系统 呼吸系统 呼吸道 淋巴液 免疫力 蛋白质 维生素 碳水化合物 新陈代谢`.split(' ')
+  const preferred=new RegExp([...Object.keys(glossary),...vocabulary,'又名','花露水','露水','圆柱细胞','细胞分泌物','细胞分裂','动植物','电子显微镜','电磁波','金属丝','长方体','滚珠轴承','蚊虫','体温计'].sort((left,right)=>right.length-left.length).join('|'),'g')
+  function applies(word,text,index){
+    const after=text.slice(index+word.length,index+word.length+2)
+    if(word==='圆柱'&&/^(细胞|镜)/.test(after))return false
+    if(word==='黄连'&&/^[木素碱]/.test(after))return false
+    if(word==='波罗'&&text[index-1]==='阿')return false
+    if(word==='萝卜'&&text[index-1]==='胡')return false
+    if(word==='火箭'&&after.startsWith('筒'))return false
+    return true
+  }
+  const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'word'}):null
+  function split(text){
+    const words=[]
+    function ordinary(fragment){
+      if(!fragment)return
+      if(segmenter)for(const part of segmenter.segment(fragment))words.push(part.segment)
+      else words.push(...fragment)
+    }
+    let start=0
+    for(const match of text.matchAll(preferred)){
+      ordinary(text.slice(start,match.index))
+      words.push(match[0])
+      start=match.index+match[0].length
+    }
+    ordinary(text.slice(start))
+    return words
+  }
+  function render(text,syllables,offset,whole=false){
+    if(!prefs.py&&!prefs.lookup)return escapeText(text)
+    const pieces=prefs.lookup&&!whole?split(text):[text]
+    return pieces.map(word=>{
+      const sounds=[]
+      const html=Array.from(word,char=>{
+        if(!/[\u4e00-\u9fff]/.test(char))return escapeText(char)
+        const sound=syllables?.[offset++]||''
+        sounds.push(sound)
+        return prefs.py?`<ruby>${char}<rt>${escapeText(sound)}</rt></ruby><wbr>`:char
+      }).join('')
+      if(whole||!prefs.lookup||!sounds.length)return html
+      return `<span data-sound="${escapeText(sounds.join(' '))}" data-word="${escapeText(word)}">${html}</span>`
+    }).join('')
+  }
+  return {illustrated,split,glossary,render,applies}
+})()

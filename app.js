@@ -29,7 +29,7 @@ function closeObject(){
   activeObject=null
 }
 function photoUrl(row){
-  return new URL('./assets/photos/'+row.file,location.href).href
+  return new URL(row.plate||'./assets/photos/'+row.file,location.href).href
 }
 async function cachePhoto(url){
   if(!('caches' in window))return
@@ -123,7 +123,11 @@ async function showObject(button){
   photoButton.setAttribute('aria-label','放大查看'+word)
   select('#object-word').textContent=word
   select('#object-py').textContent=form[1]||''
-  select('#object-note').textContent=row.note
+  select('#object-note').textContent=row.note||''
+  const replay=select('#word-audio')
+  replay.hidden=!prefs.lookup
+  replay.onclick=()=>narrator.pronounce(word)
+  if(prefs.lookup)narrator.pronounce(word)
   const credit=select('#object-credit')
   credit.textContent=''
   const label=`图：${row.author||'Wikimedia Commons'} · ${row.license||''}`
@@ -135,7 +139,7 @@ async function showObject(button){
     link.textContent=label
     link.title='查看图片来源'
     credit.append(link)
-  }else credit.textContent=label
+  }else credit.textContent=row.plate?'':label
   objectCard.hidden=false
   objectCard.classList.remove('show')
   objectAnchor=window.scrollY
@@ -550,7 +554,7 @@ function countHan(text){
   return (text.match(/[\u4e00-\u9fff]/g)||[]).length
 }
 function indexPhotos(rows){
-  objectRows=Array.isArray(rows)?rows:[]
+  objectRows=terms.illustrated(Array.isArray(rows)?rows:[])
   objectMap=new Map()
   objectRows.forEach((row,rowIndex)=>{
     for(const [word,py] of row.forms||[]){
@@ -570,7 +574,7 @@ function matchObjects(text,subject){
     let hit=null
     if(candidates){
       for(const candidate of candidates){
-        if(text.startsWith(candidate.word,index)&&(!candidate.row.only||candidate.row.only.includes(subject))){
+        if(text.startsWith(candidate.word,index)&&(!candidate.row.only||candidate.row.only.includes(subject))&&terms.applies(candidate.word,text,index)){
           hit=candidate
           break
         }
@@ -583,32 +587,22 @@ function matchObjects(text,subject){
   }
   return ranges
 }
-function richText(text,syllables,offset){
-  if(!syllables&&!prefs.lookup)return escapeText(text)
-  let index=offset
-  return Array.from(text,char=>{
-    if(!/[\u4e00-\u9fff]/.test(char))return escapeText(char)
-    const sound=escapeText(syllables?.[index++]||'')
-    const glyph=prefs.lookup?`<span data-sound="${sound}">${char}</span>`:char
-    return prefs.py?`<ruby>${glyph}<rt>${sound}</rt></ruby><wbr>`:glyph
-  }).join('')
-}
 function phonetics(text,sounds,subject,offset){
   const ranges=objectMap.size?matchObjects(text,subject):[]
-  if(!ranges.length)return richText(text,sounds,offset)
+  if(!ranges.length)return terms.render(text,sounds,offset)
   let html=''
   let last=0
   for(const range of ranges){
     const before=text.slice(last,range.start)
-    html+=richText(before,sounds,offset)
+    html+=terms.render(before,sounds,offset)
     offset+=countHan(before)
     const word=range.hit.word
-    const inner=richText(word,sounds,offset)
+    const inner=terms.render(word,sounds,offset,true)
     html+=`<button type="button" class="object" data-row="${range.hit.rowIndex}" data-word="${escapeText(word)}">${inner}</button>`
     offset+=countHan(word)
     last=range.end
   }
-  return html+richText(text.slice(last),sounds,offset)
+  return html+terms.render(text.slice(last),sounds,offset)
 }
 function setSize(){
   article.style.setProperty('--size',sizes[prefs.size]+'px')
