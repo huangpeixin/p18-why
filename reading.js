@@ -216,6 +216,7 @@ const reading=(()=>{
     }catch{if(active()&&single)definition.textContent='字典暂时无法加载，请联网后再试。'}
   }
   function cancel(){
+    if(gesture?.dragging)pages.releaseDrag(0,true)
     clearTimeout(gesture?.timer)
     gesture=null
   }
@@ -240,10 +241,13 @@ const reading=(()=>{
       held=false
       if(!current||dialog.open||!event.isPrimary||event.button!==0)return
       const target=event.target
-      if(!target.closest('#article,#listen,#lightbox')||target.closest('details,a,#gallery,#lightbox-close'))return
+      const book=pages.active&&!!target.closest('#paper')
+      if((!book&&!target.closest('#article,#listen,#lightbox'))||target.closest('summary,a,#gallery,#lightbox-close,#page-chapter'))return
       const sentence=target.closest('#text>p>span')
       if(target.closest('#listen')&&event.pointerType!=='touch')return
-      gesture={left:event.clientX,top:event.clientY,photo:lightbox.open,mobile:event.pointerType==='touch'}
+      gesture={left:event.clientX,top:event.clientY,photo:lightbox.open,mobile:event.pointerType==='touch',
+        book,id:event.pointerId,last:event.clientX,time:event.timeStamp,speed:0,
+        word:book&&target.closest('#text [data-sound]:not(.object)')}
       if(sentence||target.closest('#listen'))gesture.timer=setTimeout(()=>{
         held=true
         cancel()
@@ -254,17 +258,49 @@ const reading=(()=>{
       },520)
     })
     document.addEventListener('pointermove',event=>{
-      if(!gesture)return
+      if(!gesture||gesture.id!==event.pointerId)return
       const vertical=Math.abs(event.clientY-gesture.top)
-      if(vertical>10||Math.abs(event.clientX-gesture.left)>10)clearTimeout(gesture.timer)
+      const distance=event.clientX-gesture.left
+      if(vertical>8||Math.abs(distance)>8)clearTimeout(gesture.timer)
+      if(gesture.book&&pages.active&&(gesture.dragging||Math.abs(distance)>Math.max(8,vertical*1.25))){
+        if(!gesture.dragging){
+          gesture.dragging=true
+          held=true
+          const paper=select('#paper')
+          if(!paper.hasPointerCapture(event.pointerId)&&event.buttons)paper.setPointerCapture(event.pointerId)
+        }
+        const duration=event.timeStamp-gesture.time
+        if(duration>0){
+          gesture.speed=(event.clientX-gesture.last)/duration
+          gesture.time=event.timeStamp
+          gesture.last=event.clientX
+        }
+        pages.moveDrag(distance,event.clientY-gesture.top,gesture.top)
+        return
+      }
       if(vertical>48)cancel()
     })
     document.addEventListener('pointercancel',cancel)
+    window.addEventListener('blur',cancel)
+    window.addEventListener('resize',cancel)
+    document.addEventListener('lostpointercapture',event=>{
+      if(event.target===select('#paper')&&gesture?.id===event.pointerId)cancel()
+    })
     document.addEventListener('pointerup',event=>{
-      if(!gesture)return
-      const {left,top,photo,mobile}=gesture
+      if(!gesture||gesture.id!==event.pointerId)return
+      if(gesture.dragging){
+        pages.releaseDrag(event.timeStamp-gesture.time<100?gesture.speed:0)
+        gesture=null
+        return
+      }
+      const {left,top,photo,mobile,word}=gesture
       cancel()
       const distance=event.clientX-left
+      if(mobile&&word&&word.contains(event.target)&&Math.hypot(distance,event.clientY-top)<8){
+        held=true
+        lookup(word)
+        return
+      }
       if(!mobile||Math.abs(distance)<Math.max(55,Math.abs(event.clientY-top)*2))return
       held=true
       const direction=distance<0?1:-1

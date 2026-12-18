@@ -17,16 +17,137 @@ const pages=(()=>{
     const index=Array.prototype.findIndex.call(sentences,node=>column(node.getBoundingClientRect())>=page)
     return {index:index<0?Math.max(0,sentences.length-1):index,page,signature}
   }
-  let transition,bendFrame,bendColumns
-  const curve=document.querySelector('#paper-curve feDisplacementMap')
-  const shade=document.querySelector('#paper-curve feFuncA')
-  const softness=document.querySelector('#paper-curve feGaussianBlur')
-  function flatten(){
-    cancelAnimationFrame(bendFrame)
-    curve.scale.baseVal=0
-    shade.slope.baseVal=0
-    softness.setStdDeviation(0,0)
+  let drag
+  const paper=leaf.parentElement
+  function duplicate(offset){
+    const copy=sheet.cloneNode(true)
+    copy.removeAttribute('id')
+    copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'))
+    copy.style.translate=`${-offset*stride}px 0`
+    const windowBox=document.createElement('div')
+    windowBox.className='curl-text'
+    Object.assign(windowBox.style,{left:leaf.offsetLeft+'px',top:leaf.offsetTop+'px',width:leaf.clientWidth+'px',height:leaf.clientHeight+'px'})
+    windowBox.append(copy)
+    return windowBox
   }
+  function resetDrag(){
+    if(!drag)return
+    cancelAnimationFrame(drag.frame)
+    drag.layer.remove()
+    drag=null
+  }
+  function beginDrag(direction,top){
+    if(drag?.settling)display(drag.destination)
+    else resetDrag()
+    const target=page+direction*columns
+    if(target<0&&current.item.n===1)return
+    const bounds=paper.getBoundingClientRect()
+    const layer=document.createElement('div')
+    layer.className='curl'
+    layer.inert=true
+    layer.setAttribute('aria-hidden','true')
+    layer.innerHTML='<div class="under"></div><div class="cast"></div><div class="verso"></div><div class="ridge"></div>'
+    const [under,cast,verso,ridge]=layer.children
+    const adjacent=target>=0&&target<total
+    const upcoming=current.volume.articles[current.item.n-1+direction]
+    if(adjacent)under.append(duplicate(target))
+    else{
+      const preview=document.createElement('div')
+      preview.className='curl-chapter'
+      const heading=document.createElement('strong')
+      heading.textContent=upcoming?.title||'回书架'
+      preview.append(heading)
+      for(const paragraph of upcoming?.paras.slice(0,3)||[]){
+        const excerpt=document.createElement('p')
+        excerpt.textContent=paragraph
+        preview.append(excerpt)
+      }
+      preview.style.setProperty('--size',sheet.style.getPropertyValue('--size'))
+      preview.style[direction>0?'right':'left']='0'
+      under.append(preview)
+    }
+    if(!reduced.matches){
+      prepareCurve()
+      const back=duplicate(columns===2&&adjacent?target:page)
+      if(columns===1||!adjacent)back.classList.add('show-through')
+      else back.style.transform='scaleX(-1)'
+      verso.append(back)
+    }
+    paper.append(layer)
+    drag={direction,target,adjacent,layer,under,cast,verso,ridge,width:bounds.width,height:bounds.height,
+      origin:Math.max(0,Math.min(1,(top-bounds.top)/bounds.height)),progress:0,vertical:0}
+    closeObject()
+    showTools(false)
+  }
+  function draw(progress,vertical){
+    const {direction,width,height,origin,layer,under,cast,verso,ridge}=drag
+    drag.progress=progress
+    drag.vertical=vertical
+    const forward=direction>0
+    const edge=forward?width:0
+    const depth=width*progress/columns
+    const lift=Math.sin(progress*Math.PI)
+    const tilt=direction*lift*Math.max(-.32,Math.min(.32,(.5-origin)*.56+vertical/height))
+    const slope=Math.sign(tilt)*Math.min(Math.abs(tilt),depth/height,(width-depth)/height)
+    const middle=edge-direction*depth+slope*((.5-origin)*height-vertical*.5)
+    const incline=Math.atan(slope)
+    const angle=-incline*2
+    const top=middle-height*slope/2
+    const bottom=middle+height*slope/2
+    const boundary=`polygon(${top}px 0,${edge}px 0,${edge}px 100%,${bottom}px 100%)`
+    under.style.clipPath=boundary
+    if(reduced.matches){
+      verso.hidden=cast.hidden=ridge.hidden=true
+      return
+    }
+    const originPoint=`${middle}px ${height/2}px`
+    verso.style.transformOrigin=originPoint
+    verso.style.clipPath=boundary
+    verso.style.transform=`rotate(${angle}rad) scaleX(-1)`
+    const radius=Math.max(1,Math.min(65,width*.13)*lift)
+    curve.scale.baseVal=radius*.85
+    for(const strip of [cast,ridge]){
+      strip.style.transform=`translate(${middle}px,${height/2}px) rotate(${-incline}rad) scaleX(${strip===cast?direction:-direction})`
+      strip.style.width=radius+'px'
+    }
+    layer.style.setProperty('--lift',lift)
+  }
+  function moveDrag(distance,vertical,top){
+    if(!drag||drag.settling)beginDrag(distance<0?1:-1,top)
+    if(!drag)return
+    const travel=drag.width*(columns===2?1:2)
+    const progress=Math.max(0,Math.min(1,-drag.direction*distance/travel))
+    draw(progress,vertical)
+  }
+  function releaseDrag(velocity,cancelled=false,automatic=false){
+    if(!drag||drag.settling)return
+    const {direction,progress,vertical,width,adjacent,target}=drag
+    const speed=-direction*velocity
+    const distance=progress*width*(columns===2?1:2)
+    const commit=automatic||!cancelled&&speed>-.4&&(distance>width*.3||distance>28&&speed>.45)
+    const end=commit?1:0
+    const duration=reduced.matches||cancelled?0:Math.min(390,100+Math.abs(end-progress)*310)
+    const start=performance.now()
+    drag.settling=true
+    drag.destination=commit&&adjacent?target:page
+    function settle(now){
+      const fraction=duration?Math.min(1,Math.max(0,(now-start)/duration)):1
+      if(fraction===1){
+        resetDrag()
+        if(commit){
+          if(adjacent)display(target)
+          else turn(direction)
+        }
+        return
+      }
+      const eased=automatic?fraction*fraction*(3-2*fraction):1-(1-fraction)**3
+      draw(progress+(end-progress)*eased,vertical*(1-eased))
+      drag.frame=requestAnimationFrame(settle)
+    }
+    settle(start)
+  }
+  let bendColumns
+  const curve=document.querySelector('#paper-curve feDisplacementMap')
   function prepareCurve(){
     if(bendColumns===columns)return
     const canvas=document.createElement('canvas')
@@ -48,74 +169,12 @@ const pages=(()=>{
     }
     context.putImageData(field,0,0)
     select('#bend-map').setAttribute('href',canvas.toDataURL())
-    context.clearRect(0,0,canvas.width,canvas.height)
-    for(let side=0;side<columns;side++){
-      const hinge=(columns-1)*256
-      const light=context.createLinearGradient(hinge,0,side===0&&columns===2?0:canvas.width,0)
-      light.addColorStop(0,'#26170e66')
-      light.addColorStop(.18,'#452c141f')
-      light.addColorStop(.51,'#fff9df26')
-      light.addColorStop(.82,'#5136190d')
-      light.addColorStop(1,'#2817073d')
-      context.fillStyle=light
-      context.fillRect(side*256,0,256,canvas.height)
-    }
-    select('#bend-light').setAttribute('href',canvas.toDataURL())
     bendColumns=columns
   }
-  function bend(motion){
-    const animation=document.getAnimations().find(entry=>['lift-page','fold-right'].includes(entry.animationName))
-    if(!animation)return
-    const depth=Math.min(150,leaf.clientWidth/columns*.31)
-    function update(){
-      if(motion!==transition)return
-      const progress=animation.effect.getComputedTiming().progress
-      if(progress===null)return
-      const strength=Math.sin(Math.PI*progress)
-      curve.scale.baseVal=depth*strength
-      shade.slope.baseVal=strength
-      softness.setStdDeviation(.65*strength,.36*strength)
-      bendFrame=requestAnimationFrame(update)
-    }
-    update()
-  }
-  function snapshot(){
-    const copy=leaf.cloneNode(true)
-    copy.removeAttribute('id')
-    copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'))
-    copy.inert=true
-    const surface=document.createElement('div')
-    surface.className='spread-copy'
-    surface.append(copy)
-    leaf.after(surface)
-    return surface
-  }
-  function display(target,animate=false){
-    transition?.skipTransition()
+  function display(target){
+    resetDrag()
     const last=Math.floor((total-1)/columns)*columns
-    const before=page
     page=Math.min(last,Math.max(0,Math.floor(target/columns)*columns))
-    if(animate&&before!==page&&!reduced.matches&&document.startViewTransition&&!transition){
-      root.classList.toggle('turn-back',page<before)
-      prepareCurve()
-      const copy=columns===2?snapshot():null
-      const motion=document.startViewTransition(()=>{
-        if(transition!==motion||!active())return
-        paint()
-        if(copy)copy.querySelector('article').style.translate=sheet.style.translate
-      })
-      transition=motion
-      motion.ready.then(()=>bend(motion)).catch(()=>{})
-      motion.finished.finally(()=>{
-        copy?.remove()
-        if(transition===motion){
-          flatten()
-          transition=null
-        }
-      })
-    }else paint()
-  }
-  function paint(){
     if(!active())return
     sheet.style.translate=`${-page*stride}px 0`
     const end=Math.min(page+columns,total)
@@ -163,10 +222,7 @@ const pages=(()=>{
     frame=requestAnimationFrame(()=>{if(active())measure(place)})
   }
   function leave(){
-    transition?.skipTransition()
-    flatten()
-    transition=null
-    root.classList.remove('turn-back')
+    resetDrag()
     cancelAnimationFrame(frame)
     root.classList.remove('paged')
     sheet.style.removeProperty('translate')
@@ -187,17 +243,27 @@ const pages=(()=>{
   function turn(direction){
     closeObject()
     showTools(false)
+    if(drag?.settling)display(drag.destination)
     const target=page+direction*columns
-    if(target>=0&&target<total){display(target,true);return}
+    if(target>=0&&target<total){
+      if(reduced.matches){display(target);return}
+      beginDrag(direction,paper.getBoundingClientRect().bottom)
+      releaseDrag(0,false,true)
+      return
+    }
     const number=current.item.n+direction
     if(number>current.volume.articles.length)location.hash='home'
     else if(number>0)location.hash=current.book.id+'/'+number
   }
   function follow(node){
+    if(drag&&!drag.settling)return
     const rects=[...node.getClientRects()]
     if(!rects.length||rects.some(rect=>column(rect)>=page&&column(rect)<page+columns))return
     closeObject()
-    display(column(rects[0]),true)
+    const target=Math.floor(column(rects[0])/columns)*columns
+    if(drag?.destination===target)return
+    if(Math.abs(target-page)===columns)turn(target>page?1:-1)
+    else display(target)
   }
   function edge(left){
     const bounds=leaf.getBoundingClientRect()
@@ -226,5 +292,5 @@ const pages=(()=>{
   new MutationObserver(refresh).observe(sheet,{childList:true,subtree:true})
   window.addEventListener('resize',refresh)
   document.fonts?.addEventListener('loadingdone',refresh)
-  return {get active(){return active()},layout,leave,turn,edge,anchor:()=>place||locate(),follow,textEnd}
+  return {get active(){return active()},layout,leave,turn,edge,moveDrag,releaseDrag,anchor:()=>place||locate(),follow,textEnd}
 })()
