@@ -17,32 +17,53 @@ const pages=(()=>{
     const index=Array.prototype.findIndex.call(sentences,node=>column(node.getBoundingClientRect())>=page)
     return {index:index<0?Math.max(0,sentences.length-1):index,page,signature}
   }
+  let transition
+  function snapshot(){
+    const copy=leaf.cloneNode(true)
+    copy.removeAttribute('id')
+    copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'))
+    copy.inert=true
+    const surface=document.createElement('div')
+    surface.className='spread-copy'
+    surface.append(copy)
+    leaf.after(surface)
+    return surface
+  }
   function display(target,animate=false){
+    transition?.skipTransition()
     const last=Math.floor((total-1)/columns)*columns
-    const old=page
+    const before=page
     page=Math.min(last,Math.max(0,Math.floor(target/columns)*columns))
+    if(animate&&before!==page&&!reduced.matches&&document.startViewTransition&&!transition){
+      root.classList.toggle('turn-back',page<before)
+      const copy=columns===2?snapshot():null
+      const motion=document.startViewTransition(()=>{
+        if(transition!==motion||!active())return
+        paint()
+        if(copy)copy.querySelector('article').style.translate=sheet.style.translate
+      })
+      transition=motion
+      motion.ready.catch(()=>{})
+      motion.finished.finally(()=>{
+        copy?.remove()
+        if(transition===motion)transition=null
+      })
+    }else paint()
+  }
+  function paint(){
+    if(!active())return
     sheet.style.translate=`${-page*stride}px 0`
     const end=Math.min(page+columns,total)
-    folio.textContent=`${page+1}${end>page+1?' – '+end:''} / ${total}`
+    folio.firstElementChild.textContent=page+1
+    folio.lastElementChild.textContent=columns===1?total:end>page+1?end:''
+    folio.setAttribute('aria-label',`第 ${page+1}${end>page+1?' 至 '+end:''} 页，共 ${total} 页，显示阅读工具`)
     previous.disabled=page===0&&current.item.n===1
     previous.textContent=page===0&&!previous.disabled?'上一篇':'←'
-    next.textContent=page===last?(current.item.n===current.volume.articles.length?'回书架':'下一篇'):'→'
+    next.textContent=end===total?(current.item.n===current.volume.articles.length?'回书架':'下一篇'):'→'
     previous.setAttribute('aria-label',previous.textContent==='←'?'上一页':previous.textContent)
     next.setAttribute('aria-label',next.textContent==='→'?'下一页':next.textContent)
     select('#progress').style.transform=`scaleX(${end/total})`
     place=locate()
-    if(animate&&old!==page&&!reduced.matches&&leaf.animate){
-      const forward=page>old
-      const turn=select('#turning-leaf')
-      turn.style.transformOrigin=forward?'left':'right'
-      turn.classList.toggle('forward',forward)
-      turn.getAnimations().forEach(animation=>animation.cancel())
-      turn.animate([
-        {transform:'perspective(1400px) rotateY(0)',opacity:.94},
-        {transform:`perspective(1400px) rotateY(${forward?-78:78}deg)`,opacity:.6,offset:.65},
-        {transform:`perspective(1400px) rotateY(${forward?-118:118}deg)`,opacity:0}
-      ],{duration:320,easing:'ease-out'})
-    }
   }
   function measure(saved){
     const style=getComputedStyle(sheet)
@@ -50,6 +71,14 @@ const pages=(()=>{
     const gap=parseFloat(style.columnGap)
     stride=(sheet.getBoundingClientRect().width+gap)/columns
     if(!stride)return
+    const title=sheet.querySelector('h1')
+    if(title){
+      const fit=Math.floor((stride-gap-3)/Array.from(title.textContent).length)
+      sheet.style.setProperty('--title-fit',fit>=20?`${fit}px`:'32px')
+      const lines=document.createRange()
+      lines.selectNodeContents(title)
+      if(fit>20&&lines.getClientRects().length>1)sheet.style.setProperty('--title-fit',`${fit-1}px`)
+    }
     total=Math.max(1,Math.round((sheet.scrollWidth+gap)/stride))
     if(columns===2&&total===2){
       const end=sheet.lastElementChild
@@ -69,6 +98,9 @@ const pages=(()=>{
     frame=requestAnimationFrame(()=>{if(active())measure(place)})
   }
   function leave(){
+    transition?.skipTransition()
+    transition=null
+    root.classList.remove('turn-back')
     cancelAnimationFrame(frame)
     root.classList.remove('paged')
     sheet.style.removeProperty('translate')

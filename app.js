@@ -119,11 +119,12 @@ async function showObject(button){
   photoButton.classList.remove('failed')
   photoButton.classList.add('loading')
   objectPhoto.removeAttribute('src')
-  objectPhoto.alt=word
-  photoButton.setAttribute('aria-label','放大查看'+word)
+  const pictured=button.dataset.pictured||word
+  objectPhoto.alt=pictured
+  photoButton.setAttribute('aria-label','放大查看'+pictured)
   select('#object-word').textContent=word
-  select('#object-py').textContent=form[1]||''
-  select('#object-note').textContent=row.note||''
+  select('#object-py').textContent=button.dataset.sound||form[1]||''
+  select('#object-note').textContent=pictured===word?row.note||'':''
   const replay=select('#word-audio')
   replay.hidden=!prefs.lookup
   replay.onclick=()=>narrator.pronounce(word)
@@ -139,7 +140,8 @@ async function showObject(button){
   }
   const credit=select('#object-credit')
   credit.textContent=''
-  const label=`图：${row.author||'Wikimedia Commons'} · ${row.license||''}`
+  const subject=pictured===word?'':`图中是${pictured}。`
+  const label=`${subject}图：${row.author||'Wikimedia Commons'} · ${row.license||''}`
   if(/^https?:\/\//.test(row.source||'')){
     const link=document.createElement('a')
     link.href=row.source
@@ -148,7 +150,7 @@ async function showObject(button){
     link.textContent=label
     link.title='查看图片来源'
     credit.append(link)
-  }else credit.textContent=row.plate?'':label
+  }else credit.textContent=row.plate?subject:label
   objectCard.hidden=false
   objectCard.classList.remove('show')
   objectAnchor=window.scrollY
@@ -515,7 +517,7 @@ function indexPhotos(rows){
   })
   for(const list of objectMap.values())list.sort((a,b)=>b.word.length-a.word.length)
 }
-function matchObjects(text,subject){
+function matchObjects(text,subject,boundary,base){
   const ranges=[]
   let index=0
   while(index<text.length){
@@ -530,41 +532,54 @@ function matchObjects(text,subject){
       }
     }
     if(hit){
-      ranges.push({start:index,end:index+hit.word.length,hit})
-      index+=hit.word.length
+      let start=index,end=index+hit.word.length
+      if(boundary){
+        while(start>0&&/[\u4e00-\u9fff]/.test(text[start])&&!boundary(base+start))start--
+        while(/[\u4e00-\u9fff]/.test(text.charAt(end))&&!boundary(base+end))end++
+        if(end-start>hit.word.length&&(hit.word.length===1||end-start>6||start<(ranges.at(-1)?.end||0)||terms.split(text.slice(start,end),boundary,base+start).length!==1)){
+          index+=hit.word.length
+          continue
+        }
+      }
+      ranges.push({start,end,hit})
+      index=end
     }else index++
   }
   return ranges
 }
-function phonetics(text,sounds,subject,offset){
-  const ranges=objectMap.size?matchObjects(text,subject):[]
-  if(!ranges.length)return terms.render(text,sounds,offset)
+function phonetics(text,sounds,subject,offset,boundary,base){
+  const ranges=objectMap.size?matchObjects(text,subject,boundary,base):[]
+  if(!ranges.length)return terms.render(text,sounds,offset,false,boundary,base)
   let html=''
   let last=0
   for(const range of ranges){
     const before=text.slice(last,range.start)
-    html+=terms.render(before,sounds,offset)
+    html+=terms.render(before,sounds,offset,false,boundary,base+last)
     offset+=countHan(before)
-    const word=range.hit.word
+    const word=text.slice(range.start,range.end)
     const inner=terms.render(word,sounds,offset,true)
-    html+=`<button type="button" class="object" data-row="${range.hit.rowIndex}" data-word="${escapeText(word)}">${inner}</button>`
+    const extra=word===range.hit.word?'':` data-pictured="${escapeText(range.hit.word)}" data-sound="${escapeText(sounds?.slice(offset,offset+countHan(word)).join(' ')||'')}"`
+    html+=`<button type="button" class="object" data-row="${range.hit.rowIndex}" data-word="${escapeText(word)}"${extra}>${inner}</button>`
     offset+=countHan(word)
     last=range.end
   }
-  return html+terms.render(text.slice(last),sounds,offset)
+  return html+terms.render(text.slice(last),sounds,offset,false,boundary,base+last)
 }
 function setSize(){
   article.style.setProperty('--size',sizes[prefs.size]+'px')
 }
 function body(){
   const {item}=current
+  const boundary=terms.boundaries(current.book,item)
+  let base=0
   closeObject()
   article.classList.toggle('phonetic',prefs.py)
   select('#text').innerHTML=item.paras.map((text,index)=>{
     let offset=0
     const sounds=(prefs.py||prefs.lookup)?item.py[index]?.split(' '):null
     const lines=narrator.sentences(text).map(sentence=>{
-      const html=phonetics(sentence,sounds,current.book.subject,offset)
+      const html=phonetics(sentence,sounds,current.book.subject,offset,boundary,base)
+      base+=sentence.length
       offset+=countHan(sentence)
       return `<span>${html}</span>`
     })

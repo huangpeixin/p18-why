@@ -12,6 +12,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="stylesheet" href="style.css">
 <script defer src="listen.js"></script>
+<script defer src="segments.js"></script>
 <script defer src="terms.js"></script>
 <script defer src="pages.js"></script>
 <script defer src="reading.js"></script>
@@ -61,10 +62,9 @@
     <div id="paper">
       <div id="running-head"><a href="#home">十万个为什么</a><button id="page-chapter"></button></div>
       <div id="leaf"><article id="article"></article></div>
-      <div id="turning-leaf" aria-hidden="true"></div>
       <nav id="turn" aria-label="翻页">
         <button id="previous-page" aria-label="上一页">←</button>
-        <button id="folio" aria-label="显示阅读工具"></button>
+        <button id="folio" aria-label="显示阅读工具"><span></span><span></span></button>
         <button id="next-page" aria-label="下一页">→</button>
       </nav>
     </div>

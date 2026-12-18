@@ -83,6 +83,49 @@ const terms=(()=>{
     return entries
   }
   const glossary={
+    原生动物:'旧分类中对草履虫、变形虫等单细胞生物的统称。',
+    污水:'生活或生产中被弄脏、含有污染物的水。',
+    工业污水:'工厂在生产过程中排出的受污染的水。',
+    生活污水:'洗衣、做饭、洗澡等日常活动排出的污水。',
+    污水处理厂:'用沉淀、过滤和微生物分解等方法净化污水的工厂。',
+    活性污泥:'含有大量微生物、能帮助分解水中污染物的泥状物。',
+    食物泡:'草履虫等单细胞生物体内包住食物、帮助消化的小泡。',
+    纤毛虫:'体表有许多细小纤毛、能靠纤毛运动或取食的单细胞生物。',
+    聚沙成塔:'把细沙一点点堆成塔，比喻积少成多。',
+    致癌物质:'能增加患癌风险的物质。',
+    日常生活:'平时的生活，比如吃饭、穿衣和上学。',
+    淘米:'用水清洗准备煮饭的米。',
+    口针:'蚊子等昆虫用来刺入皮肤或植物组织的针状口器部分。',
+    污水厂:'集中处理污水的工厂。',
+    人畜:'人和家里饲养的牲畜。',
+    寄生虫卵:'寄生虫产下的卵。',
+    纵沟:'沿着物体长的方向延伸的凹槽。',
+    洗菜:'用水把蔬菜上的泥沙等洗掉。',
+    科学家:'通过观察、实验和推理研究科学问题的人。',
+    天文学家:'研究恒星、行星等天体和宇宙的科学家。',
+    数学家:'研究数量、形状、结构及其规律的人。',
+    冷空气:'温度比周围或所到地区的空气低的气团。',
+    大脑皮质:'也叫大脑皮层，是大脑表面参与感觉、思考和控制运动等活动的一层灰质。',
+    盐分:'物质中所含的盐类，比如海水里溶解的盐。',
+    叶片:'叶子通常扁平、展开的部分，是植物进行光合作用的重要场所。',
+    自然数:'用来计数的数，如 0、1、2、3 等。有些旧书从 1 开始计数。',
+    无线电波:'能在空间中传播、可用来传送广播等信号的一类电磁波。',
+    钢轨:'用钢制成的轨道，承受车轮的重量并引导列车行驶。',
+    各种各样:'有许多不同的种类或样子。',
+    意义:'一个词或一句话的意思，也指一件事的价值。',
+    实际上:'按真实情况来看。',
+    有利于:'对某件事有帮助。',
+    相当于:'在数量、程度或作用等方面大致相等。',
+    大多数:'超过一半并占很大一部分。',
+    近年来:'最近这几年。',
+    这时候:'指说到的这个时间。',
+    有时候:'有些时候，表示偶尔发生。',
+    不再:'从某个时候起就停止了。',
+    用来:'说明某种东西的用途或做一件事的目的。',
+    工作者:'从事某一类工作的人。',
+    海绵动物:'身体有许多小孔，靠过滤水来获取食物的一类动物。',
+    多细胞动物:'身体由许多细胞共同组成的动物。',
+    单细胞动物:'旧时对变形虫等只由一个细胞构成的生物的称呼。',
     吸盘:'能紧贴在物体表面、帮助附着的盘状结构。',
     角质膜:'覆盖在身体表面、起保护作用的一层薄膜。',
     真空:'几乎没有空气或其他物质的空间。',
@@ -111,8 +154,27 @@ const terms=(()=>{
     return true
   }
   const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'word'}):null
-  function split(text){
+  function boundaries(book,item){
+    if(!prefs.lookup||typeof wordStarts==='undefined')return
+    const encoded=wordStarts[book.id]?.[item.n]
+    if(!encoded)return
+    const bits=atob(encoded)
+    return index=>!!(bits.charCodeAt(index>>3)&(1<<(index%8)))
+  }
+  function split(text,boundary,base=0){
     const words=[]
+    if(boundary){
+      let start=0
+      const han=/[\u4e00-\u9fff]/
+      for(let index=1;index<text.length;index++){
+        if(boundary(base+index)||han.test(text[index-1])!==han.test(text[index])){
+          words.push(text.slice(start,index))
+          start=index
+        }
+      }
+      if(text)words.push(text.slice(start))
+      return words
+    }
     function ordinary(fragment){
       if(!fragment)return
       if(segmenter)for(const part of segmenter.segment(fragment))words.push(part.segment)
@@ -127,9 +189,9 @@ const terms=(()=>{
     ordinary(text.slice(start))
     return words
   }
-  function render(text,syllables,offset,whole=false){
+  function render(text,syllables,offset,whole=false,boundary,base){
     if(!prefs.py&&!prefs.lookup)return escapeText(text)
-    const pieces=prefs.lookup&&!whole?split(text):[text]
+    const pieces=prefs.lookup&&!whole?split(text,boundary,base):[text]
     return pieces.map(word=>{
       const sounds=[]
       const html=Array.from(word,char=>{
@@ -144,6 +206,10 @@ const terms=(()=>{
   }
   async function meaning(word){
     if(glossary[word])return glossary[word]
+    if(/^[一二两三四五六七八九十几每][个种株件张天]$/.test(word)){
+      const unit={个:'人或事物',种:'种类',株:'植物',件:'物品或事情',张:'纸、桌子等',天:'日子'}[word[1]]
+      return `“${word[1]}”是数${unit}时用的量词。`
+    }
     const entries=await data('meanings')
     if(entries[word])return entries[word]
     if(word.length>2){
@@ -155,5 +221,5 @@ const terms=(()=>{
   function prepare(){
     for(const file of ['meanings','words'])data(file).catch(()=>{})
   }
-  return {illustrated,split,meaning,prepare,render,applies}
+  return {illustrated,split,meaning,prepare,render,applies,boundaries}
 })()
