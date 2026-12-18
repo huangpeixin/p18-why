@@ -49,6 +49,7 @@ const pages=(()=>{
     layer.innerHTML='<div class="under"></div><div class="cast"></div><div class="verso"></div><div class="ridge"></div>'
     const [under,cast,verso,ridge]=layer.children
     const adjacent=target>=0&&target<total
+    const returning=columns===1&&direction<0
     const upcoming=current.volume.articles[current.item.n-1+direction]
     if(adjacent)under.append(duplicate(target))
     else{
@@ -68,46 +69,47 @@ const pages=(()=>{
     }
     if(!reduced.matches){
       prepareCurve()
-      const back=duplicate(columns===2&&adjacent?target:page)
+      const back=returning?under.firstElementChild.cloneNode(true):duplicate(columns===2&&adjacent?target:page)
       if(columns===1||!adjacent)back.classList.add('show-through')
       else back.style.transform='scaleX(-1)'
       verso.append(back)
     }
     paper.append(layer)
-    drag={direction,target,adjacent,layer,under,cast,verso,ridge,width:bounds.width,height:bounds.height,
+    const travel=bounds.width*(columns===1&&!returning?2:1)
+    drag={direction,target,adjacent,returning,travel,layer,under,cast,verso,ridge,width:bounds.width,height:bounds.height,
       origin:Math.max(0,Math.min(1,(top-bounds.top)/bounds.height)),progress:0,vertical:0}
     closeObject()
     showTools(false)
   }
   function draw(progress,vertical){
-    const {direction,width,height,origin,layer,under,cast,verso,ridge}=drag
+    const {direction,returning,width,height,origin,layer,under,cast,verso,ridge}=drag
     drag.progress=progress
     drag.vertical=vertical
-    const forward=direction>0
-    const edge=forward?width:0
-    const depth=width*progress/columns
+    const face=returning?1:direction
+    const edge=face>0?width:0
+    const depth=width*(returning?1-progress:progress)/columns
     const lift=Math.sin(progress*Math.PI)
-    const tilt=direction*lift*Math.max(-.32,Math.min(.32,(.5-origin)*.56+vertical/height))
+    const tilt=face*lift*Math.max(-.32,Math.min(.32,(.5-origin)*.56+vertical/height))
     const slope=Math.sign(tilt)*Math.min(Math.abs(tilt),depth/height,(width-depth)/height)
-    const middle=edge-direction*depth+slope*((.5-origin)*height-vertical*.5)
+    const middle=edge-face*depth+slope*((.5-origin)*height-vertical*.5)
     const incline=Math.atan(slope)
     const angle=-incline*2
     const top=middle-height*slope/2
     const bottom=middle+height*slope/2
-    const boundary=`polygon(${top}px 0,${edge}px 0,${edge}px 100%,${bottom}px 100%)`
-    under.style.clipPath=boundary
+    const boundary=side=>`polygon(${top}px 0,${side}px 0,${side}px 100%,${bottom}px 100%)`
+    under.style.clipPath=boundary(returning?0:edge)
     if(reduced.matches){
       verso.hidden=cast.hidden=ridge.hidden=true
       return
     }
     const originPoint=`${middle}px ${height/2}px`
     verso.style.transformOrigin=originPoint
-    verso.style.clipPath=boundary
+    verso.style.clipPath=boundary(edge)
     verso.style.transform=`rotate(${angle}rad) scaleX(-1)`
     const radius=Math.max(1,Math.min(65,width*.13)*lift)
     curve.scale.baseVal=radius*.85
     for(const strip of [cast,ridge]){
-      strip.style.transform=`translate(${middle}px,${height/2}px) rotate(${-incline}rad) scaleX(${strip===cast?direction:-direction})`
+      strip.style.transform=`translate(${middle}px,${height/2}px) rotate(${-incline}rad) scaleX(${strip===cast?face:-face})`
       strip.style.width=radius+'px'
     }
     layer.style.setProperty('--lift',lift)
@@ -115,15 +117,14 @@ const pages=(()=>{
   function moveDrag(distance,vertical,top){
     if(!drag||drag.settling)beginDrag(distance<0?1:-1,top)
     if(!drag)return
-    const travel=drag.width*(columns===2?1:2)
-    const progress=Math.max(0,Math.min(1,-drag.direction*distance/travel))
+    const progress=Math.max(0,Math.min(1,-drag.direction*distance/drag.travel))
     draw(progress,vertical)
   }
   function releaseDrag(velocity,cancelled=false,automatic=false){
     if(!drag||drag.settling)return
     const {direction,progress,vertical,width,adjacent,target}=drag
     const speed=-direction*velocity
-    const distance=progress*width*(columns===2?1:2)
+    const distance=progress*drag.travel
     const commit=automatic||!cancelled&&speed>-.4&&(distance>width*.3||distance>28&&speed>.45)
     const end=commit?1:0
     const duration=reduced.matches||cancelled?0:Math.min(390,100+Math.abs(end-progress)*310)
