@@ -5,7 +5,7 @@ const narrator=(()=>{
   const message=document.querySelector('#message')
   const icon=document.querySelector('#sound')
   const speaker=icon.getAttribute('d')
-  const playIcon='M6 4l13 8-13 8z'
+  const playIcon='M7 6.2Q7 3.8 9 5l10 5.8q2 1.2 0 2.4L9 19q-2 1.2-2-1.2Z'
   const pauseIcon='M8 5v14M16 5v14'
   const rates=[.75,.9,1,1.25,1.5]
   const speed=document.querySelector('#speed')

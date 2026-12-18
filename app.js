@@ -474,6 +474,11 @@ dialog.onclose=()=>{
   if(!select('#reader').hidden)showTools(!pages.active)
 }
 select('#find').onclick=()=>showDialog('搜索全书','',true)
+select('#clear-query').onclick=()=>{
+  query.value=''
+  query.dispatchEvent(new Event('input'))
+  query.focus()
+}
 document.onkeydown=event=>{
   if(event.key==='Escape'&&!objectCard.hidden&&!lightbox.open){closeObject();return}
   if(event.key==='/'&&!dialog.open&&!lightbox.open){event.preventDefault();select('#find').click()}
@@ -674,7 +679,7 @@ async function render(continuous=false,canRetry=true){
     return
   }
   tools.hidden=true
-  select('#pager').innerHTML='<a href="#home">← 回书架</a>'
+  select('#pager').innerHTML='<a href="#home">回书架</a>'
   const slow=setTimeout(()=>{
     if(token===renderToken&&select('.book-loading small'))select('.book-loading small').textContent='还在下载，请稍候…'
   },4500)
@@ -705,8 +710,8 @@ async function render(continuous=false,canRetry=true){
     saveState()
     if(item.links.length)article.insertAdjacentHTML('beforeend','<details><summary>相关问题</summary>'+item.links.map(link=>
       `<a href="#${escapeText(link.v.slice(prefix.length))}/${Number(link.n)}">${escapeText(link.t)}</a>`).join('')+'</details>')
-    select('#pager').innerHTML=`${item.n>1?`<a href="#${id}/${item.n-1}">← 上一篇</a>`:'<span></span>'}
-      <a href="#home">回书架</a>${item.n<volume.articles.length?`<a href="#${id}/${item.n+1}">下一篇 →</a>`:'<span></span>'}`
+    select('#pager').innerHTML=`${item.n>1?`<a href="#${id}/${item.n-1}">上一篇</a>`:'<span></span>'}
+      <a href="#home">回书架</a>${item.n<volume.articles.length?`<a href="#${id}/${item.n+1}">下一篇</a>`:'<span></span>'}`
     extras(token,book,item)
     reading.enter(continuous)
     narrator.enter(continuous)

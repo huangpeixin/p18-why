@@ -17,7 +17,68 @@ const pages=(()=>{
     const index=Array.prototype.findIndex.call(sentences,node=>column(node.getBoundingClientRect())>=page)
     return {index:index<0?Math.max(0,sentences.length-1):index,page,signature}
   }
-  let transition
+  let transition,bendFrame,bendColumns
+  const curve=document.querySelector('#paper-curve feDisplacementMap')
+  const shade=document.querySelector('#paper-curve feFuncA')
+  const softness=document.querySelector('#paper-curve feGaussianBlur')
+  function flatten(){
+    cancelAnimationFrame(bendFrame)
+    curve.scale.baseVal=0
+    shade.slope.baseVal=0
+    softness.setStdDeviation(0,0)
+  }
+  function prepareCurve(){
+    if(bendColumns===columns)return
+    const canvas=document.createElement('canvas')
+    canvas.width=256*columns
+    canvas.height=64
+    const context=canvas.getContext('2d')
+    if(!context)return
+    const field=context.createImageData(canvas.width,canvas.height)
+    for(let col=0;col<canvas.width;col++){
+      const distance=(col+.5)/256-(columns-1)
+      const arc=Math.sin(Math.PI*Math.abs(distance))
+      for(let row=0;row<canvas.height;row++){
+        const offset=(row*canvas.width+col)*4
+        const height=(row+.5)/canvas.height-.5
+        field.data[offset]=128+Math.sign(distance)*arc*(78+height*24)
+        field.data[offset+1]=128-arc*(height*135+18)
+        field.data[offset+3]=255
+      }
+    }
+    context.putImageData(field,0,0)
+    select('#bend-map').setAttribute('href',canvas.toDataURL())
+    context.clearRect(0,0,canvas.width,canvas.height)
+    for(let side=0;side<columns;side++){
+      const hinge=(columns-1)*256
+      const light=context.createLinearGradient(hinge,0,side===0&&columns===2?0:canvas.width,0)
+      light.addColorStop(0,'#26170e66')
+      light.addColorStop(.18,'#452c141f')
+      light.addColorStop(.51,'#fff9df26')
+      light.addColorStop(.82,'#5136190d')
+      light.addColorStop(1,'#2817073d')
+      context.fillStyle=light
+      context.fillRect(side*256,0,256,canvas.height)
+    }
+    select('#bend-light').setAttribute('href',canvas.toDataURL())
+    bendColumns=columns
+  }
+  function bend(motion){
+    const animation=document.getAnimations().find(entry=>['lift-page','fold-right'].includes(entry.animationName))
+    if(!animation)return
+    const depth=Math.min(150,leaf.clientWidth/columns*.31)
+    function update(){
+      if(motion!==transition)return
+      const progress=animation.effect.getComputedTiming().progress
+      if(progress===null)return
+      const strength=Math.sin(Math.PI*progress)
+      curve.scale.baseVal=depth*strength
+      shade.slope.baseVal=strength
+      softness.setStdDeviation(.65*strength,.36*strength)
+      bendFrame=requestAnimationFrame(update)
+    }
+    update()
+  }
   function snapshot(){
     const copy=leaf.cloneNode(true)
     copy.removeAttribute('id')
@@ -36,6 +97,7 @@ const pages=(()=>{
     page=Math.min(last,Math.max(0,Math.floor(target/columns)*columns))
     if(animate&&before!==page&&!reduced.matches&&document.startViewTransition&&!transition){
       root.classList.toggle('turn-back',page<before)
+      prepareCurve()
       const copy=columns===2?snapshot():null
       const motion=document.startViewTransition(()=>{
         if(transition!==motion||!active())return
@@ -43,10 +105,13 @@ const pages=(()=>{
         if(copy)copy.querySelector('article').style.translate=sheet.style.translate
       })
       transition=motion
-      motion.ready.catch(()=>{})
+      motion.ready.then(()=>bend(motion)).catch(()=>{})
       motion.finished.finally(()=>{
         copy?.remove()
-        if(transition===motion)transition=null
+        if(transition===motion){
+          flatten()
+          transition=null
+        }
       })
     }else paint()
   }
@@ -58,10 +123,10 @@ const pages=(()=>{
     folio.lastElementChild.textContent=columns===1?total:end>page+1?end:''
     folio.setAttribute('aria-label',`第 ${page+1}${end>page+1?' 至 '+end:''} 页，共 ${total} 页，显示阅读工具`)
     previous.disabled=page===0&&current.item.n===1
-    previous.textContent=page===0&&!previous.disabled?'上一篇':'←'
-    next.textContent=end===total?(current.item.n===current.volume.articles.length?'回书架':'下一篇'):'→'
-    previous.setAttribute('aria-label',previous.textContent==='←'?'上一页':previous.textContent)
-    next.setAttribute('aria-label',next.textContent==='→'?'下一页':next.textContent)
+    previous.textContent=page===0&&!previous.disabled?'上一篇':''
+    next.textContent=end===total?(current.item.n===current.volume.articles.length?'回书架':'下一篇'):''
+    previous.setAttribute('aria-label',previous.textContent||'上一页')
+    next.setAttribute('aria-label',next.textContent||'下一页')
     select('#progress').style.transform=`scaleX(${end/total})`
     place=locate()
   }
@@ -99,6 +164,7 @@ const pages=(()=>{
   }
   function leave(){
     transition?.skipTransition()
+    flatten()
     transition=null
     root.classList.remove('turn-back')
     cancelAnimationFrame(frame)
