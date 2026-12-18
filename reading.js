@@ -142,9 +142,13 @@ const reading=(()=>{
   function options(values,chosen){
     return values.map(([value,label])=>`<option value="${escapeText(value)}"${String(value)===String(chosen)?' selected':''}>${escapeText(label)}</option>`).join('')
   }
+  const fonts=[['song','宋体'],['kai','文楷'],['fang','仿宋'],['sans','黑体']]
   function settings(){
     showDialog('阅读设置',`<div class="settings">
       <label>翻页方式<select id="layout">${options([['scroll','上下滚动'],['book','书本翻页']],prefs.layout||'scroll')}</select></label>
+      <div class="fonts" role="radiogroup" aria-label="字体">字体
+        ${fonts.map(([value,name])=>`<label data-font="${value}"><input type="radio" name="font" value="${value}" ${value===(prefs.font||'song')?'checked':''}><span>${name}</span></label>`).join('')}
+      </div>
       <label>字号<select id="size">${options([[3,'小'],[0,'标准'],[1,'大'],[2,'特大']],prefs.size)}</select></label>
       <label>外观<select id="theme">${options([['','跟随系统'],['light','日间'],['dark','夜间']],prefs.theme||'')}</select></label>
       <label>拼音<input type="checkbox" id="py" ${prefs.py?'checked':''}></label>
@@ -152,6 +156,10 @@ const reading=(()=>{
       <small>开启点读后，轻点词语听读音、看释义。虚线下的词还有配图。</small>
     </div>`)
     select('#layout').onchange=event=>reflow(()=>{prefs.layout=event.target.value})
+    select('.fonts').onchange=event=>reflow(()=>{
+      prefs.font=event.target.value
+      select('#paper').dataset.font=prefs.font
+    })
     select('#size').onchange=event=>reflow(()=>{prefs.size=Number(event.target.value);setSize()})
     select('#py').onchange=event=>reflow(()=>{prefs.py=event.target.checked;body()})
     select('#theme').onchange=event=>{prefs.theme=event.target.value;theme();persist()}
@@ -221,6 +229,7 @@ const reading=(()=>{
     gesture=null
   }
   function init(){
+    select('#paper').dataset.font=prefs.font||'song'
     history.scrollRestoration='manual'
     theme()
     if(window.ResizeObserver)new ResizeObserver(()=>{if(ready)update()}).observe(article)

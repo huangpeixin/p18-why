@@ -1,3 +1,5 @@
+@font-face{font-family:WenKai;src:url(assets/wenkai.woff2) format("woff2");font-display:swap}
+@font-face{font-family:Zhuque;src:url(assets/fangsong.woff2) format("woff2");font-display:swap}
 *{box-sizing:border-box}
 :root{--paper:#f8f6ec;--ink:#192e27;--jade:#15513e;--muted:#657166;--rule:#d8d9ca;--serif:"Songti SC","STSong","SimSun","Noto Serif CJK SC",serif}
 body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.65 "PingFang SC","Microsoft YaHei",sans-serif}
@@ -155,6 +157,10 @@ article.load-error button{background:var(--jade);color:var(--paper);padding:10px
 .dark ::highlight(reading-now){color:#112720;background-color:#a2ebc7}
 article .notice{display:block;margin-top:12px;color:#935130}
 article small,#results small{color:var(--muted);font-size:14px}
+[data-font=kai]{--reading:WenKai,"Kaiti SC",KaiTi,serif}
+[data-font=fang]{--reading:Zhuque,WenKai,FangSong,"STFangsong",serif}
+[data-font=sans]{--reading:"PingFang SC","Microsoft YaHei",sans-serif}
+#paper:not([data-font=song]) :is(article,.curl-chapter){--serif:var(--reading)}
 article h1{font-size:clamp(27px,4vw,38px);margin:.35em 0 1em;line-height:1.5}
 article p{font:var(--size,21px)/2 var(--serif);text-indent:2em;text-align:justify;margin:.85em 0;overflow-wrap:anywhere}
 .phonetic p{line-height:2.35}
@@ -357,7 +363,15 @@ body:has(dialog[open]){overflow:hidden}
 #text,#lightbox-photo{touch-action:pan-y pinch-zoom}
 #listen,#text>p>span{-webkit-touch-callout:none}
 #text [data-sound]{cursor:help}
-.settings label{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;border-bottom:1px solid var(--rule);cursor:pointer}
+.settings>label,.fonts{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;border-bottom:1px solid var(--rule)}
+.settings label{cursor:pointer}
+.fonts{gap:2px;white-space:nowrap}
+.fonts label{position:relative;flex:0 1 62px;min-width:44px;text-align:center;font:18px/44px var(--reading,var(--serif));-webkit-tap-highlight-color:transparent}
+.fonts label:first-child{margin-left:auto}
+.fonts input{position:absolute;inset:0;margin:0;opacity:0;cursor:pointer}
+.fonts span{display:block;border-radius:9px}
+.fonts input:checked+span{background:var(--jade);color:var(--paper)}
+.fonts input:focus-visible+span{outline:2px solid currentColor;outline-offset:-4px}
 .settings label:last-of-type{border-bottom:0}
 .settings select{font:inherit;font-size:16px;color:var(--jade);max-width:66%;min-width:64px;text-align:right;text-align-last:right;text-overflow:ellipsis}
 .settings input[type=checkbox]{appearance:none;-webkit-appearance:none;flex:none;margin:0;width:46px;height:28px;padding:3px;border:0;border-radius:20px;background:color-mix(in srgb,var(--ink) 23%,var(--paper));cursor:pointer}

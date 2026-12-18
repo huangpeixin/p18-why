@@ -210,7 +210,7 @@ const pages=(()=>{
       const rects=end.getClientRects()
       if(rects.length&&column(rects[rects.length-1])===0)total=1
     }
-    signature=[sheet.clientWidth,sheet.clientHeight,columns,prefs.size,!!prefs.py,!!prefs.lookup].join('/')
+    signature=[sheet.clientWidth,sheet.clientHeight,columns,prefs.size,!!prefs.py,!!prefs.lookup,prefs.font||'song'].join('/')
     const node=saved&&sheet.querySelectorAll('#text>p>span')[saved.index]
     const target=saved?.signature===signature?saved.page:
       node&&(saved.page||saved.scroll||saved.index)?column(node.getBoundingClientRect()):0
