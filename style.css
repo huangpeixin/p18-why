@@ -265,6 +265,7 @@ details h3{margin:16px 0 6px}
 .curl-chapter p{text-indent:2em;margin-bottom:.65em}
 .curl .show-through{opacity:.085}
 .curl .verso .curl-text{filter:url(#paper-curve)}
+.curl .verso:before{content:"";position:absolute;inset:0;opacity:var(--lift);box-shadow:inset 0 0 0 1px #68462445,inset 0 0 0 2px #fffef5,inset 0 0 3px 2px #8a66331f}
 .curl .verso:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px #82643e38,inset 0 0 16px #82643e14}
 .curl .cast,.curl .ridge{position:absolute;left:0;top:-150%;height:300%;transform-origin:0 50%;opacity:var(--lift);will-change:transform}
 .curl .cast{background:linear-gradient(90deg,#25190c6b,#2d1e102b 32%,transparent)}
