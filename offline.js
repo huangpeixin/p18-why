@@ -212,6 +212,14 @@ async function initOffline(){
   button.disabled=true
   button.textContent='正在准备离线阅读…'
   const link=select('#check-update')
+  const version=Number(new URL(link.href).searchParams.get('v'))
+  const workers=navigator.serviceWorker
+  async function shelfVersion(online,signal){
+    const response=await fetch(online?`index.html?check=${Date.now()}`:'./',{
+      cache:'no-store',headers:online?{'X-Book-Download':'1'}:{},signal
+    })
+    return response.ok&&Number(/阅读器 v(\d+) /.exec(await response.text())?.[1])
+  }
   let checking=false,resetLabel
   link.onclick=async event=>{
     event.preventDefault()
@@ -223,23 +231,18 @@ async function initOffline(){
     checking=true
     clearTimeout(resetLabel)
     link.textContent='检查中…'
-    let timeout
+    const request=new AbortController()
+    const timeout=setTimeout(()=>request.abort(),10000)
     try{
-      const result=await Promise.race([
-        (async()=>{
-          const current=await navigator.serviceWorker.getRegistration('./')
-          if(!current)return navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
-          if(current.installing||current.waiting)return current
-          return current.update()
-        })(),
-        new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),8000)})
-      ])
-      if(!result)link.textContent='超时，重试'
-      else if(result.installing||result.waiting||result.active?.state==='activating')link.textContent='后台更新中'
-      else if(result.active&&result.active===navigator.serviceWorker.controller)link.textContent='已是最新'
-      else location.reload()
+      const latest=await shelfVersion(true,request.signal)
+      if(!latest||latest<version)link.textContent='版本未确认，重试'
+      else if(latest===version&&workers.controller&&await shelfVersion(false,request.signal)===latest){
+        link.textContent='已是最新'
+        workers.controller.postMessage('fill-cache')
+      }else if(!running&&!waiting)location.assign(`update.html?v=${latest}&check=${Date.now()}`)
+      else link.textContent='请在保存后重试'
     }catch{
-      link.textContent=navigator.onLine?'失败，重试':'已断网'
+      link.textContent=request.signal.aborted?'超时，重试':navigator.onLine?'连接失败，重试':'已断网'
     }finally{
       clearTimeout(timeout)
       checking=false
@@ -249,27 +252,48 @@ async function initOffline(){
   let timer
   try{
     if(!('caches' in window))throw new DOMException('Cache Storage 不可用','SecurityError')
-    let controller=navigator.serviceWorker.controller
+    const existing=workers.controller
     const registration=await Promise.race([
-      navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready),
+      (async()=>{
+        const current=await workers.getRegistration('./')
+        if(current?.active&&current.scope===new URL('./',location.href).href)return current
+        const result=await workers.register(`./sw.js?v=${version}`,{updateViaCache:'none'})
+        const worker=result.installing
+        if(!worker)return workers.ready
+        return Promise.race([workers.ready,new Promise((resolve,reject)=>{
+          function changed(){
+            if(worker.state==='redundant')reject(new Error('书架文件下载失败'))
+            if(worker.state==='activated'||worker.state==='redundant')worker.removeEventListener('statechange',changed)
+          }
+          worker.addEventListener('statechange',changed)
+          changed()
+        })])
+      })(),
       new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(new Error('离线阅读初始化超时')),30000)})
     ])
-    function changed(){
-      if(controller)pendingUpdate=true
-      controller=navigator.serviceWorker.controller
+    async function changed(){
+      const controller=workers.controller
+      if(!controller)return
+      controller.postMessage('fill-cache')
+      const installed=await shelfVersion(false).catch(()=>0)
+      if(installed>version)pendingUpdate=true
       applyUpdate()
     }
-    navigator.serviceWorker.addEventListener('controllerchange',changed)
-    if(controller!==navigator.serviceWorker.controller)changed()
+    workers.addEventListener('controllerchange',changed)
+    if(workers.controller)changed()
     function checkUpdate(){
       if(document.hidden)return
       if(pendingUpdate)applyUpdate()
-      else if(navigator.onLine&&!registration.installing)registration.update().catch(()=>{})
+      else if(navigator.onLine){
+        registration.active?.postMessage('fill-cache')
+        if(!registration.installing)registration.update().catch(()=>{})
+      }
     }
     document.addEventListener('visibilitychange',checkUpdate)
     window.addEventListener('online',checkUpdate)
     window.addEventListener('hashchange',()=>requestAnimationFrame(applyUpdate))
     document.addEventListener('close',applyUpdate,true)
+    if(existing&&navigator.onLine&&!registration.installing)registration.update().catch(()=>{})
   }catch(error){
     show('离线阅读未就绪',error.name==='SecurityError'?failure(error):'书架未能离线保存，请联网重试。','重试',[String(error)])
     button.onclick=()=>initOffline()

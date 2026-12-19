@@ -1,26 +1,60 @@
-const shell='p18-why-shell-v35'
+const shell='p18-why-shell-v36'
 const reading='p18-why-reading-v2'
-const assets=['./','index.html','style.css','app.js','listen.js','tracks.js','reading.js','pages.js','terms.js','segments.js','offline.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png']
-assets.push('medical.js','assets/wenkai.woff2','assets/fangsong.woff2')
-const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))
-self.addEventListener('install',event=>event.waitUntil((async()=>{
+const core=['index.html','style.css','app.js','listen.js','tracks.js','reading.js','pages.js','terms.js','segments.js','offline.js','medical.js']
+const reusable=['pond.webp','assets/wenkai.woff2','assets/fangsong.woff2']
+const extras=[...reusable,'mark.svg','manifest.webmanifest','icon-192.png','icon-512.png']
+const urls=new Set([...core,...extras].map(file=>new URL(file,self.registration.scope).href))
+async function download(file){
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),12000)
+  try{
+    const response=await fetch(`${file}?build=${shell}`,{cache:'no-store',signal:controller.signal})
+    if(response.status!==200||file!=='index.html'&&response.headers.get('content-type')?.includes('text/html'))throw new Error(file)
+    const body=await response.blob()
+    if(!body.size||file==='index.html'&&!(await body.text()).includes(`阅读器 ${shell.split('-').pop()} `))throw new Error(file)
+    return new Response(body,{headers:{'Content-Type':body.type}})
+  }finally{clearTimeout(timer)}
+}
+async function install(){
   const cache=await caches.open(shell)
-  await Promise.all(assets.map(async file=>{
-    const response=await fetch(`${file}?build=${shell}`,{cache:'no-store'})
-    if(!response.ok)throw new Error(`${file} ${response.status}`)
-    await cache.put(file,response)
+  await Promise.all(core.map(async file=>{
+    try{
+      const response=await download(file).catch(()=>download(file))
+      await cache.put(file,response)
+    }catch(error){
+      const clients=await self.clients.matchAll({includeUncontrolled:true})
+      for(const client of clients)client.postMessage({type:'install-error',file,reason:error.name})
+      throw error
+    }
   }))
+  await self.skipWaiting()
+}
+self.addEventListener('install',event=>event.waitUntil(install()))
+async function refreshBooks(cache){
+  if(await cache.match('versions.json'))return
   const saved=await caches.open(reading)
-  const versions=await fetch('./versions.json',{cache:'no-store'}).then(response=>response.json())
+  const manifest=await download('versions.json')
+  const versions=await manifest.clone().json()
   for(const [file,hash] of Object.entries(versions)){
     const response=await saved.match(file)
     if(!response||await digest(response)===hash)continue
-    const fresh=await fetch(file,{cache:'reload'})
-    if(!fresh.ok||await digest(fresh.clone())!==hash)throw new Error(file)
-    await cache.put(file,fresh)
+    const fresh=await download(file)
+    if(await digest(fresh.clone())!==hash)throw new Error(file)
+    await saved.put(file,fresh)
   }
-  await self.skipWaiting()
-})()))
+  await cache.put('versions.json',manifest)
+}
+let filling
+self.addEventListener('message',event=>{
+  if(event.data!=='fill-cache')return
+  if(!filling)filling=caches.open(shell).then(cache=>Promise.allSettled([
+    refreshBooks(cache),
+    ...extras.map(async file=>{
+      if(!await cache.match(file))await cache.put(file,await download(file))
+    })
+  ])).finally(()=>{filling=null})
+  event.waitUntil(filling)
+})
 async function digest(response){
   const content=new TextEncoder().encode((await response.text()).replaceAll('\r\n','\n'))
   const bytes=await crypto.subtle.digest('SHA-256',content)
@@ -28,17 +62,17 @@ async function digest(response){
 }
 self.addEventListener('activate',event=>{
   event.waitUntil((async()=>{
-    const staged=await caches.open(shell)
-    const library=await caches.open(reading)
-    for(const request of await staged.keys()){
-      if(urls.has(request.url))continue
-      await library.put(request,await staged.match(request))
-      await staged.delete(request)
-    }
-    for(const name of await caches.keys()){
-      if(name.startsWith('p18-why-shell-')&&name!==shell||name==='p18-why-reading-v1')await caches.delete(name)
-    }
     await self.clients.claim()
+    const cache=await caches.open(shell)
+    for(const name of await caches.keys()){
+      if(!name.startsWith('p18-why-shell-')||name===shell)continue
+      const previous=await caches.open(name)
+      for(const file of reusable){
+        const response=await previous.match(file)
+        if(response)await cache.put(file,response).catch(()=>{})
+      }
+      await caches.delete(name)
+    }
   })())
 })
 async function read(request){
@@ -85,6 +119,7 @@ self.addEventListener('fetch',event=>{
   const url=new URL(request.url)
   url.search=''
   url.hash=''
+  if(url.href===self.registration.scope)url.pathname+='index.html'
   if(url.href.startsWith(self.registration.scope+'audio/v1/')&&url.pathname.endsWith('.m4a')){
     event.respondWith(playAudio(request))
   }else if(urls.has(url.href)){

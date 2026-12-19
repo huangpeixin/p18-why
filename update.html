@@ -9,11 +9,11 @@
   main{max-width:18em;padding:24px}
   a{display:inline-block;color:#15513e;padding:12px 18px;text-decoration:none;border-radius:24px}
   a[hidden]{display:none}
-  a[href="update.html"]{background:#15513e;color:white}
+  a:last-of-type{background:#15513e;color:white}
   @media(prefers-color-scheme:dark){
     body{background:#172420;color:#e0e5da}
     a{color:#9edbb9}
-    a[href="update.html"]{background:#9edbb9;color:#172420}
+    a:last-of-type{background:#9edbb9;color:#172420}
   }
 </style>
 <main>
@@ -24,51 +24,54 @@
 </main>
 <script>
 const statusText=document.querySelector('p')
-async function check(){
+async function version(online){
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),10000)
+  try{
+    const response=await fetch(online?`index.html?check=${Date.now()}`:'./',{
+      cache:'no-store',headers:online?{'X-Book-Download':'1'}:{},signal:controller.signal
+    })
+    const value=response.ok&&Number(/阅读器 v(\d+) /.exec(await response.text())?.[1])
+    if(!value)throw new Error('无法确认书架版本，请重试。')
+    return value
+  }finally{clearTimeout(timer)}
+}
+let failure
+async function update(){
   const workers=navigator.serviceWorker
   if(!workers)throw new Error('当前浏览器不支持离线更新。')
   if(!navigator.onLine)throw new Error('网络已断开，请联网后重试。')
-  const current=await workers.getRegistration('./')
-  if(!current)return workers.register('./sw.js',{updateViaCache:'none'})
-  if(current.installing||current.waiting)return current
-  return current.update()
-}
-async function update(){
-  let timer
-  const registration=await Promise.race([
-    check(),
-    new Promise((resolve,reject)=>{
-      timer=setTimeout(()=>reject(new Error('检查超时。可以先回书架阅读，稍后再试。')),8000)
-    })
-  ]).finally(()=>clearTimeout(timer))
+  const latest=await version(true)
+  if(latest<Number(new URL(location.href).searchParams.get('v')))throw new Error('新版正在发布，请稍后重试。')
+  statusText.textContent=`正在安装阅读器 v${latest}…`
+  workers.addEventListener('message',event=>{
+    if(event.data?.type==='install-error')failure=event.data.reason==='QuotaExceededError'?'存储空间不足，请腾出空间再试。':`${event.data.file} 下载失败，请重试。`
+  })
+  const registration=await workers.register(`./sw.js?v=${latest}`,{updateViaCache:'none'})
   const worker=registration.installing||registration.waiting||registration.active
   if(!worker)throw new Error('阅读器尚未就绪，请重试。')
   if(worker.state!=='activated'){
-    statusText.textContent='正在下载新版，可以先回书架阅读。'
     await new Promise((resolve,reject)=>{
-      const limit=setTimeout(()=>{
-        worker.removeEventListener('statechange',changed)
-        reject(new Error('新版还在后台安装，可以先回书架阅读。'))
-      },15000)
       function changed(){
         if(worker.state!=='activated'&&worker.state!=='redundant')return
-        clearTimeout(limit)
         worker.removeEventListener('statechange',changed)
         if(worker.state==='activated')resolve()
-        if(worker.state==='redundant')reject(new Error('更新未完成，请检查网络和剩余空间。'))
+        if(worker.state==='redundant')reject(new Error(failure||'安装失败，请检查网络和剩余空间。'))
       }
       worker.addEventListener('statechange',changed)
       changed()
     })
   }
-  statusText.textContent='检查完成，正在返回书架…'
-  location.replace('./')
+  if(!workers.controller||await version(false)!==latest)throw new Error(`书架还未切换到 v${latest}，请重试。`)
 }
-update().catch(error=>{
-    statusText.textContent=error instanceof TypeError?'无法连接更新服务，请检查网络。':error.message
+let timer
+Promise.race([update(),new Promise((resolve,reject)=>{
+  timer=setTimeout(()=>reject(new Error('更新超时，可先回书架阅读，稍后重试。')),45000)
+})]).then(()=>location.replace('./')).catch(error=>{
+    statusText.textContent=error.name==='AbortError'?'检查版本超时，请重试。':error instanceof TypeError?'无法连接更新服务，请检查网络。':error.message
     const retry=document.querySelector('a[hidden]')
     retry.href=location.href
     retry.hidden=false
-  })
+  }).finally(()=>clearTimeout(timer))
 </script>
 </html>
