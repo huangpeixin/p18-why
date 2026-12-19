@@ -1,4 +1,4 @@
-const shell='p18-why-shell-v42'
+const shell='p18-why-shell-v43'
 const reading='p18-why-reading-v2'
 const core=['index.html','style.css','app.js','listen.js','reading.js','pages.js','terms.js','segments.js','plates.js','offline.js','medical.js','data/illus.js']
 const reusable=['pond.webp','assets/wenkai.woff2','assets/fangsong.woff2']
