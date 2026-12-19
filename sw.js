@@ -1,11 +1,15 @@
-const shell='p18-why-shell-v29'
+const shell='p18-why-shell-v30'
 const reading='p18-why-reading-v2'
 const assets=['./','index.html','style.css','app.js','listen.js','reading.js','pages.js','terms.js','segments.js','offline.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png','assets/silence.wav']
 assets.push('assets/wenkai.woff2','assets/fangsong.woff2')
 const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(shell)
-  await cache.addAll(assets.map(file=>new Request(file,{cache:'reload'})))
+  await Promise.all(assets.map(async file=>{
+    const response=await fetch(`${file}?build=${shell}`,{cache:'no-store'})
+    if(!response.ok)throw new Error(`${file} ${response.status}`)
+    await cache.put(file,response)
+  }))
   const saved=await caches.open(reading)
   const versions=await fetch('./versions.json',{cache:'no-store'}).then(response=>response.json())
   for(const [file,hash] of Object.entries(versions)){

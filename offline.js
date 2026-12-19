@@ -8,6 +8,12 @@ async function initOffline(){
   const details=panel.querySelector('details')
   const key='why-full-v3'
   let running=false,waiting=false,paused=false
+  let pendingUpdate=false
+  function applyUpdate(){
+    if(!pendingUpdate||running||waiting||document.hidden||select('#home').hidden||document.querySelector('dialog[open]'))return
+    pendingUpdate=false
+    location.reload()
+  }
   const requests=new Set()
 
   function remember(value){
@@ -196,6 +202,7 @@ async function initOffline(){
       }
     }finally{
       running=false
+      applyUpdate()
       if(paused)button.disabled=false
       if(waiting&&navigator.onLine)run()
     }
@@ -206,10 +213,33 @@ async function initOffline(){
   let timer
   try{
     if(!('caches' in window))throw new DOMException('Cache Storage 不可用','SecurityError')
-    await Promise.race([
+    let controller=navigator.serviceWorker.controller
+    const registration=await Promise.race([
       navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'}).then(()=>navigator.serviceWorker.ready),
       new Promise((resolve,reject)=>{timer=setTimeout(()=>reject(new Error('离线阅读初始化超时')),30000)})
     ])
+    function changed(){
+      if(controller)pendingUpdate=true
+      controller=navigator.serviceWorker.controller
+      applyUpdate()
+    }
+    navigator.serviceWorker.addEventListener('controllerchange',changed)
+    if(controller!==navigator.serviceWorker.controller)changed()
+    function checkUpdate(){
+      if(document.hidden)return
+      if(pendingUpdate)applyUpdate()
+      else if(navigator.onLine&&!registration.installing)registration.update().catch(()=>{})
+    }
+    document.addEventListener('visibilitychange',checkUpdate)
+    window.addEventListener('online',checkUpdate)
+    window.addEventListener('hashchange',()=>requestAnimationFrame(applyUpdate))
+    document.addEventListener('close',applyUpdate,true)
+    select('#check-update').onclick=event=>{
+      if(!navigator.onLine||running||waiting){
+        event.preventDefault()
+        showDialog('检查更新',navigator.onLine?'请等离线保存完成后再检查更新。':'请联网后再检查更新。')
+      }
+    }
   }catch(error){
     show('离线阅读未就绪',error.name==='SecurityError'?failure(error):'书架未能离线保存，请联网重试。','重试',[String(error)])
     button.onclick=()=>initOffline()
