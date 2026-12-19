@@ -19,14 +19,14 @@ const pages=(()=>{
   }
   let drag
   const paper=leaf.parentElement
-  function duplicate(offset){
+  function duplicate(offset,frame){
     const copy=sheet.cloneNode(true)
     copy.removeAttribute('id')
     copy.querySelectorAll('[id]').forEach(node=>node.removeAttribute('id'))
     copy.style.translate=`${-offset*stride}px 0`
     const windowBox=document.createElement('div')
     windowBox.className='curl-text'
-    Object.assign(windowBox.style,{left:leaf.offsetLeft+'px',top:leaf.offsetTop+'px',width:leaf.clientWidth+'px',height:leaf.clientHeight+'px'})
+    Object.assign(windowBox.style,frame)
     windowBox.append(copy)
     return windowBox
   }
@@ -42,6 +42,9 @@ const pages=(()=>{
     const target=page+direction*columns
     if(target<0&&current.item.n===1)return
     const bounds=paper.getBoundingClientRect()
+    const textBounds=leaf.getBoundingClientRect()
+    const textFrame={left:textBounds.left-bounds.left+'px',top:textBounds.top-bounds.top+'px',
+      width:textBounds.width+'px',height:textBounds.height+'px'}
     const origin=Math.max(0,Math.min(1,(top-bounds.top)/bounds.height))
     const layer=document.createElement('div')
     layer.className='curl'
@@ -52,7 +55,7 @@ const pages=(()=>{
     const adjacent=target>=0&&target<total
     const returning=columns===1&&direction<0
     const upcoming=current.volume.articles[current.item.n-1+direction]
-    if(adjacent)under.append(duplicate(target))
+    if(adjacent)under.append(duplicate(target,textFrame))
     else{
       const preview=document.createElement('div')
       preview.className='curl-chapter'
@@ -70,7 +73,7 @@ const pages=(()=>{
     }
     if(!reduced.matches){
       prepareCurve(returning?1:direction,origin)
-      const back=returning?under.firstElementChild.cloneNode(true):duplicate(columns===2&&adjacent?target:page)
+      const back=returning?under.firstElementChild.cloneNode(true):duplicate(columns===2&&adjacent?target:page,textFrame)
       if(columns===1||!adjacent)back.classList.add('show-through')
       else back.style.transform='scaleX(-1)'
       verso.append(back)

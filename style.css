@@ -264,13 +264,13 @@ details h3{margin:16px 0 6px}
 .paged #text,.curl .chapter-heading~div:nth-of-type(2){margin-bottom:1em}
 .curl,.curl .under,.curl .verso{position:absolute;inset:0;overflow:clip;pointer-events:none}
 .curl{z-index:1;border-radius:inherit}
-.curl .under,.curl .verso{background:var(--paper);will-change:clip-path,transform}
+.curl .under,.curl .verso{background:var(--paper)}
 .curl-text{position:absolute;overflow:clip}
 .curl-chapter{position:absolute;inset-block:10%;width:100%;padding-inline:var(--inset);overflow:clip;font:var(--size,20px)/1.9 var(--serif);text-align:justify}
 .curl-chapter strong{display:block;text-align:center;font-size:1.2em;line-height:1.5;margin-bottom:1em}
 .curl-chapter p{text-indent:2em;margin-bottom:.65em}
 .curl .show-through{opacity:.085}
-.curl .verso{filter:url(#paper-curve)}
+.curl .verso{filter:url(#paper-curve);will-change:clip-path,transform}
 .curl .verso:before{content:"";position:absolute;inset:0;opacity:var(--lift);box-shadow:inset 0 0 0 1px #68462445,inset 0 0 0 2px #fffef5,inset 0 0 3px 2px #8a66331f}
 .curl .verso:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px #82643e38,inset 0 0 16px #82643e14}
 .curl .cast,.curl .ridge{position:absolute;left:0;top:-150%;height:300%;width:100px;transform-origin:0 50%;opacity:var(--lift);will-change:transform}
@@ -301,9 +301,9 @@ details h3{margin:16px 0 6px}
 @media(max-height:520px){
   .paged #running-head{display:none}
   .paged #paper{grid-template-rows:minmax(0,1fr) auto;padding-top:12px}
-  .paged #article p{orphans:1;widows:1}
-  .paged #article .chapter-heading,.paged #article h1:after{display:none}
-  .paged #article h1{font-size:min(23px,var(--title-fit,23px));margin-bottom:.4em}
+  .paged article p{orphans:1;widows:1}
+  .paged article .chapter-heading,.paged article h1:after{display:none}
+  .paged article h1{font-size:min(23px,var(--title-fit,23px));margin-bottom:.4em}
 }
 dialog{width:min(560px,94vw);background:var(--paper);color:inherit;border:0;border-radius:14px;padding:24px;box-shadow:0 18px 60px #12291c3d}
 dialog::backdrop{background:#132f2690}
