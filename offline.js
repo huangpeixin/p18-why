@@ -194,6 +194,7 @@ async function initOffline(){
       remember(String(all.length))
       panel.hidden=true
       button.disabled=true
+      button.classList.add('complete')
       button.textContent='全书已离线保存'
     }catch(error){
       if(!paused&&!waiting){

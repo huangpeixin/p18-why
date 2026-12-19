@@ -80,7 +80,7 @@
   <noscript>请开启 JavaScript 阅读电子书。</noscript>
 </main>
 <footer>
-  <span>少年儿童出版社 · 1980 年代版<small>阅读器 v30 · <a href="update.html" id="check-update">检查更新</a></small></span>
+  <span>少年儿童出版社 · 1980 年代版<small>阅读器 v31 <a href="update.html" id="check-update">检查更新</a></small></span>
   <button id="install" hidden>安装到桌面</button>
   <div id="download">
     <div id="download-state" hidden>
@@ -104,7 +104,8 @@
   <button id="object-photo-button" type="button" aria-label="放大查看图片"><img id="object-photo" alt=""></button>
   <div class="object-copy">
     <div class="object-title"><strong id="object-word"></strong><span id="object-py"></span><button id="word-audio" aria-label="再听一遍" hidden><svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button></div>
-    <p id="object-note"></p>
+    <p id="object-note" aria-live="polite"></p>
+    <div id="characters"></div>
     <small id="object-credit"></small>
   </div>
 </aside>

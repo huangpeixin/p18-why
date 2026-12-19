@@ -1,7 +1,7 @@
 const reading=(()=>{
   const progress=document.querySelector('#progress')
   const system=matchMedia('(prefers-color-scheme: dark)')
-  let timer,gesture,held=false,lookupToken=0,ready=false
+  let timer,gesture,held=false,ready=false
   let elapsed=0,lastTick=0,clock,required=0
   const volumes=new Map()
   function record(id){
@@ -53,11 +53,12 @@ const reading=(()=>{
     return '在读'
   }
   function marker(book){
-    const volume=record(book.id)
     const state=status(book)
     if(!state)return ''
-    const fraction=Object.keys(volume.done).length/volume.total
-    return state==='已读完'?'<i class="ribbon"></i>':`<i class="read-line" style="width:${fraction*100}%"></i>`
+    const volume=record(book.id)
+    const progress=Object.keys(volume.done).length/volume.total
+    const line=progress>0&&progress<1?`<i class="read-line" style="width:${progress*100}%"></i>`:''
+    return `<i aria-hidden="true" class="ribbon${state==='已读完'?' finished':''}"></i>${line}`
   }
   function chapter(item){
     const selected=item.n===current.item.n
@@ -129,7 +130,6 @@ const reading=(()=>{
     pages.leave()
     ready=false
     cancel()
-    lookupToken++
     progress.style.transform='scaleX(0)'
     if(dialog.open)dialog.close()
   }
@@ -149,11 +149,13 @@ const reading=(()=>{
       <div class="fonts" role="radiogroup" aria-label="字体">字体
         ${fonts.map(([value,name])=>`<label data-font="${value}"><input type="radio" name="font" value="${value}" ${value===(prefs.font||'song')?'checked':''}><span>${name}</span></label>`).join('')}
       </div>
-      <label>字号<select id="size">${options([[3,'小'],[0,'标准'],[1,'大'],[2,'特大']],prefs.size)}</select></label>
+      <div class="fonts" id="size" role="radiogroup" aria-label="字号">字号
+        ${[3,0,1,2].map(value=>`<label><input type="radio" name="size" value="${value}" ${value===prefs.size?'checked':''}><span style="font-size:${sizes[value]-2}px">${['标准','大','特大','小'][value]}</span></label>`).join('')}
+      </div>
       <label>外观<select id="theme">${options([['','跟随系统'],['light','日间'],['dark','夜间']],prefs.theme||'')}</select></label>
       <label>拼音<input type="checkbox" id="py" ${prefs.py?'checked':''}></label>
       <label>词语点读<input type="checkbox" id="lookup" ${prefs.lookup?'checked':''}></label>
-      <small>开启点读后，轻点词语听读音、看释义。虚线下的词还有配图。</small>
+      <small>轻点词语听读音、看释义。虚线词有配图。</small>
     </div>`)
     select('#layout').onchange=event=>reflow(()=>{prefs.layout=event.target.value})
     select('.fonts').onchange=event=>reflow(()=>{
@@ -187,18 +189,13 @@ const reading=(()=>{
     }
   }
   async function lookup(node){
-    const token=++lookupToken
+    if(activeObject===node){closeObject();return}
     const word=node.dataset.word
-    const sound=node.dataset.sound
-    closeObject()
-    showDialog(word,`<button id="repeat" aria-label="再听一遍">${escapeText(sound)}<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4zM16 9q3 3 0 6M19 6q6 6 0 12"/></svg></button><div class="definition"></div><div id="characters"></div>`)
-    select('#repeat').onclick=()=>narrator.pronounce(word)
-    narrator.pronounce(word)
-    const definition=select('.definition')
+    const token=openWord(node,node.dataset.sound,'正在查词…',false)
+    const definition=select('#object-note')
     const chars=[...new Set([...word].filter(char=>/[\u4e00-\u9fff]/.test(char)))]
     const single=word.length===1
-    const active=()=>token===lookupToken&&dialog.open&&definition.isConnected
-    definition.textContent='正在查词…'
+    const active=()=>token===photoToken&&activeObject===node
     const dictionary=data('words')
     if(!single){
       terms.meaning(word).then(async meaning=>{
@@ -218,7 +215,7 @@ const reading=(()=>{
       for(const char of chars){
         const details=document.createElement('details')
         details.innerHTML=`<summary>${char}</summary>${escapeText(meaning(char))}`
-        details.ontoggle=()=>{if(details.open&&token===lookupToken)narrator.pronounce(char)}
+        details.ontoggle=()=>{if(details.open&&active())narrator.pronounce(char)}
         select('#characters').append(details)
       }
     }catch{if(active()&&single)definition.textContent='字典暂时无法加载，请联网后再试。'}
@@ -244,7 +241,7 @@ const reading=(()=>{
     },{passive:true})
     window.addEventListener('pagehide',save)
     document.addEventListener('visibilitychange',()=>{if(document.hidden)save()})
-    dialog.addEventListener('close',()=>{lookupToken++;narrator.endPronunciation()})
+    dialog.addEventListener('close',()=>narrator.endPronunciation())
     document.addEventListener('pointerdown',event=>{
       cancel()
       held=false

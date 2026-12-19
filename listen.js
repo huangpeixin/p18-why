@@ -44,6 +44,10 @@ const narrator=(()=>{
       CSS.highlights.set('reading-now',new Highlight(currentRange))
     }
     if(pages.active)pages.follow(currentRange)
+    if(tools.classList.contains('player')&&!tools.classList.contains('tucked')&&!tools.matches(':focus-within,:hover')){
+      const line=currentRange.getBoundingClientRect()
+      if(line.bottom>innerHeight-tools.offsetHeight-30&&line.top<innerHeight)showTools(false)
+    }
   }
   function track(node){
     spokenNode=node

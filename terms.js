@@ -155,7 +155,7 @@ const terms=(()=>{
   }
   const segmenter=typeof Intl.Segmenter==='function'?new Intl.Segmenter('zh',{granularity:'word'}):null
   function boundaries(book,item){
-    if(!prefs.lookup||typeof wordStarts==='undefined')return
+    if(!(prefs.lookup||prefs.py)||typeof wordStarts==='undefined')return
     const encoded=wordStarts[book.id]?.[item.n]
     if(!encoded)return
     const bits=atob(encoded)
@@ -191,17 +191,20 @@ const terms=(()=>{
   }
   function render(text,syllables,offset,whole=false,boundary,base){
     if(!prefs.py&&!prefs.lookup)return escapeText(text)
-    const pieces=prefs.lookup&&!whole?split(text,boundary,base):[text]
-    return pieces.map(word=>{
+    const pieces=whole?[text]:split(text,boundary,base)
+    return pieces.map((word,index)=>{
       const sounds=[]
       const html=Array.from(word,char=>{
         if(!/[\u4e00-\u9fff]/.test(char))return escapeText(char)
         const sound=syllables?.[offset++]||''
         sounds.push(sound)
-        return prefs.py?`<ruby>${char}<rt>${escapeText(sound)}</rt></ruby><wbr>`:char
+        return prefs.py?`<ruby>${char}<rt>${escapeText(sound)}</rt></ruby>`:char
       }).join('')
-      if(whole||!prefs.lookup||!sounds.length)return html
-      return `<span data-sound="${escapeText(sounds.join(' '))}" data-word="${escapeText(word)}">${html}</span>`
+      if(whole||!sounds.length)return html
+      const keep=prefs.py&&sounds.length>1&&sounds.length<=3?' class="syllables"':''
+      const gap=keep&&index&&/[\u4e00-\u9fff]$/.test(pieces[index-1])?'<wbr>':''
+      if(!prefs.lookup)return keep?`${gap}<span${keep}>${html}</span>`:html
+      return `${gap}<span${keep} data-sound="${escapeText(sounds.join(' '))}" data-word="${escapeText(word)}">${html}</span>`
     }).join('')
   }
   async function meaning(word){

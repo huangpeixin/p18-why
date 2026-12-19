@@ -24,6 +24,8 @@ function closeObject(){
   photoButton.classList.remove('loading')
   objectPhoto.removeAttribute('src')
   if(objectCard.hidden)return
+  narrator.endPronunciation()
+  activeObject?.classList.remove('selected-word')
   objectCard.hidden=true
   objectCard.classList.remove('show')
   activeObject=null
@@ -93,7 +95,9 @@ function preloadArticlePhotos(){
 }
 function positionObject(){
   if(!activeObject||objectCard.hidden)return
-  const rect=activeObject.getBoundingClientRect()
+  const rect=Array.from(activeObject.getClientRects()).find(box=>box.right>0&&box.left<innerWidth&&box.bottom>0&&box.top<innerHeight)||activeObject.getBoundingClientRect()
+  const available=Math.max(rect.top,innerHeight-rect.bottom)-24
+  objectCard.style.maxHeight=`min(calc(100dvh - 24px),${Math.max(165,available)}px)`
   const width=objectCard.offsetWidth
   const height=objectCard.offsetHeight
   const margin=12
@@ -108,28 +112,44 @@ function positionObject(){
   objectCard.style.top=Math.round(top)+'px'
   objectCard.style.transformOrigin=`${rect.left+rect.width/2-left}px ${top<rect.top?'bottom':'top'}`
 }
+function openWord(button,sound,note,withPhoto){
+  closeObject()
+  const word=button.dataset.word
+  activeObject=button
+  activeObject.classList.add('selected-word')
+  photoButton.hidden=!withPhoto
+  select('#object-word').textContent=word
+  select('#object-py').textContent=sound
+  select('#object-note').textContent=note
+  select('#object-credit').replaceChildren()
+  select('#characters').replaceChildren()
+  const replay=select('#word-audio')
+  replay.hidden=!prefs.lookup
+  replay.onclick=()=>narrator.pronounce(word)
+  objectCard.hidden=false
+  objectCard.scrollTop=0
+  objectAnchor=window.scrollY
+  positionObject()
+  requestAnimationFrame(()=>{if(activeObject===button)objectCard.classList.add('show')})
+  if(!tools.hidden)showTools(false)
+  if(prefs.lookup)narrator.pronounce(word)
+  return photoToken
+}
+if(window.ResizeObserver)new ResizeObserver(positionObject).observe(objectCard)
 async function showObject(button){
   if(activeObject===button){closeObject();return}
   const row=objectRows[Number(button.dataset.row)]
   if(!row)return
   const word=button.dataset.word
   const form=(row.forms||[]).find(([text])=>text===word)||(row.forms||[])[0]||[row.name,'']
-  const token=++photoToken
-  activeObject=button
+  const pictured=button.dataset.pictured||word
+  const token=openWord(button,button.dataset.sound||form[1]||'',pictured===word?row.note||'':'',true)
   photoButton.classList.remove('failed')
   photoButton.classList.add('loading')
   objectPhoto.removeAttribute('src')
-  const pictured=button.dataset.pictured||word
   objectPhoto.alt=pictured
   photoButton.setAttribute('aria-label','放大查看'+pictured)
-  select('#object-word').textContent=word
-  select('#object-py').textContent=button.dataset.sound||form[1]||''
-  select('#object-note').textContent=pictured===word?row.note||'':''
-  const replay=select('#word-audio')
-  replay.hidden=!prefs.lookup
-  replay.onclick=()=>narrator.pronounce(word)
   if(prefs.lookup){
-    narrator.pronounce(word)
     terms.meaning(word).then(meaning=>{
       if(token!==photoToken||activeObject!==button||!meaning)return
       select('#object-note').textContent=meaning
@@ -139,7 +159,6 @@ async function showObject(button){
     })
   }
   const credit=select('#object-credit')
-  credit.textContent=''
   const subject=pictured===word?'':`图中是${pictured}。`
   const label=`${subject}图：${row.author||'Wikimedia Commons'} · ${row.license||''}`
   if(/^https?:\/\//.test(row.source||'')){
@@ -151,12 +170,7 @@ async function showObject(button){
     link.title='查看图片来源'
     credit.append(link)
   }else credit.textContent=row.plate?subject:label
-  objectCard.hidden=false
-  objectCard.classList.remove('show')
-  objectAnchor=window.scrollY
   positionObject()
-  requestAnimationFrame(()=>{if(activeObject===button)objectCard.classList.add('show')})
-  if(!tools.hidden)showTools(false)
   try{
     await preloadPhoto(row)
     if(token!==photoToken||activeObject!==button)return
@@ -207,7 +221,7 @@ article.addEventListener('click',event=>{
 document.addEventListener('pointerdown',event=>{
   dismissedCard=false
   if(objectCard.hidden)return
-  if(event.target.closest('#object-card,button.object'))return
+  if(event.target.closest('#object-card,#lightbox,button.object,#text [data-sound]'))return
   dismissedCard=true
   closeObject()
 },{passive:true})
@@ -458,8 +472,16 @@ function showDialog(title,html,search=false){
     results.scrollTop=first.offsetTop-results.offsetTop
   }else results.scrollTop=0
 }
-function row(key,title,info,active=false){
-  return `<a href="#${escapeText(key)}"${active?' aria-current="page"':''}>${escapeText(title)}<small>${escapeText(info)}</small></a>`
+function row(key,title,info,term='',text=''){
+  const highlight=(value,index)=>escapeText(value.slice(0,index))+'<mark>'+escapeText(value.slice(index,index+term.length))+'</mark>'+escapeText(value.slice(index+term.length))
+  const titleIndex=term?title.toLowerCase().indexOf(term):-1
+  const match=term&&titleIndex<0?text.toLowerCase().indexOf(term):-1
+  let excerpt=''
+  if(match>=0){
+    const start=Math.max(0,match-9),end=match+term.length+14
+    excerpt=`<span class="excerpt">${start?'…':''}${highlight(text.slice(start,end),match-start)}${end<text.length?'…':''}</span>`
+  }
+  return `<a href="#${escapeText(key)}">${titleIndex<0?escapeText(title):highlight(title,titleIndex)}${excerpt}<small>${escapeText(info)}</small></a>`
 }
 select('#close').onclick=()=>dialog.close()
 dialog.onclick=event=>{
@@ -492,10 +514,17 @@ query.oninput=async()=>{
     const index=await data('search')
     if(token!==searchToken)return
     const matches=index.filter(([,num,title,text])=>`${title} ${text}`.toLowerCase().includes(term))
-    matches.sort((left,right)=>Number(right[2].includes(term))-Number(left[2].includes(term)))
-    results.innerHTML=matches.length?matches.map(([id,num,title])=>row(id.slice(prefix.length)+'/'+num,title,nameOf(books.find(book=>prefix+book.id===id)))).join(''):'没有找到相关篇目'
+    matches.sort((left,right)=>Number(right[2].toLowerCase().includes(term))-Number(left[2].toLowerCase().includes(term)))
+    results.innerHTML=matches.length?matches.map(([id,num,title,text])=>row(id.slice(prefix.length)+'/'+num,title,nameOf(books.find(book=>prefix+book.id===id)),term,text)).join(''):'没有找到相关篇目，试试更短的关键词。'
     results.scrollTop=0
-  }catch(error){if(token===searchToken)results.textContent=error.message}
+  }catch(error){
+    if(token!==searchToken)return
+    results.textContent=error.message
+    const retry=document.createElement('button')
+    retry.textContent='重新搜索'
+    retry.onclick=()=>query.dispatchEvent(new Event('input'))
+    results.append(retry)
+  }
 }
 select('#saved').onclick=()=>showDialog('我的收藏',Object.entries(prefs.saved).reverse().map(([key,item])=>row(key,item.title,item.name)).join('')||'在阅读页点「收藏」，就能在这里找到喜欢的篇目。')
 select('#shuffle').onclick=async()=>{

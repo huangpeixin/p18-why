@@ -7,7 +7,14 @@
 <style>
   body{margin:0;min-height:100vh;display:grid;place-items:center;text-align:center;background:#f8f6ec;color:#192e27;font:17px/1.7 system-ui}
   main{max-width:18em;padding:24px}
-  a{color:#15513e;padding:12px}
+  a{display:inline-block;color:#15513e;padding:12px 18px;text-decoration:none;border-radius:24px}
+  a[hidden]{display:none}
+  a[href="update.html"]{background:#15513e;color:white}
+  @media(prefers-color-scheme:dark){
+    body{background:#172420;color:#e0e5da}
+    a{color:#9edbb9}
+    a[href="update.html"]{background:#9edbb9;color:#172420}
+  }
 </style>
 <main>
   <img src="mark.svg" width="54" height="54" alt="">

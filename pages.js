@@ -57,10 +57,11 @@ const pages=(()=>{
     const upcoming=current.volume.articles[current.item.n-1+direction]
     if(adjacent)under.append(duplicate(target,textFrame))
     else{
-      const preview=document.createElement('div')
+      const preview=document.createElement('article')
       preview.className='curl-chapter'
-      const heading=document.createElement('strong')
+      const heading=document.createElement('h1')
       heading.textContent=upcoming?.title||'回书架'
+      if(upcoming)preview.append(sheet.querySelector('.chapter-heading').cloneNode(true))
       preview.append(heading)
       for(const paragraph of upcoming?.paras.slice(0,3)||[]){
         const excerpt=document.createElement('p')
@@ -68,6 +69,9 @@ const pages=(()=>{
         preview.append(excerpt)
       }
       preview.style.setProperty('--size',sheet.style.getPropertyValue('--size'))
+      preview.style.top=textFrame.top
+      const fit=Math.floor((textBounds.width/columns-3)/heading.textContent.length)
+      preview.style.setProperty('--title-fit',fit>=20?`${fit}px`:'32px')
       preview.style[direction>0?'right':'left']='0'
       under.append(preview)
     }
