@@ -1,5 +1,6 @@
 async function initOffline(){
   const button=select('#offline')
+  const saveLabel=button.dataset.saveLabel??=button.textContent
   const panel=select('#download-state')
   const title=select('#download-title')
   const note=select('#download-note')
@@ -99,11 +100,11 @@ async function initOffline(){
       }
     }
     const photos=await index('data/photos.js')
-    const plates=await index('data/illus.js')
+    const plates=await data('illus')
     return [...new Set([
       ...photos.map(photo=>'assets/photos/'+photo.file),
-      ...Array.from(colorPlates.keys(),colorSource),
-      ...Object.values(plates).flatMap(volume=>Object.values(volume).flat().map(picture=>picture.src))
+      ...Object.values(plates).flatMap(volume=>Object.values(volume).flat().map(({src,colorName})=>
+        colorName?colorSource(src):src))
     ])]
   }
   async function run(checkOnly=false){
@@ -116,7 +117,7 @@ async function initOffline(){
     try{
       const store=await caches.open(photoStore)
       const saved=new Set((await store.keys()).map(request=>request.url))
-      const core=['catalog','words','meanings','concepts',...books.map(book=>'vols/'+book.id),'search','photos','illus'].map(name=>`data/${name}.js`)
+      const core=['catalog','words','meanings','concepts',...books.map(book=>'vols/'+book.id),'search','photos'].map(name=>`data/${name}.js`)
       const failures=new Map()
       let fatal
       const stopped=()=>paused||waiting||fatal
@@ -301,7 +302,7 @@ async function initOffline(){
     return
   }finally{clearTimeout(timer)}
   button.disabled=false
-  button.textContent='离线保存全书（约 99 MB）'
+  button.textContent=saveLabel
   button.onclick=()=>running||waiting?pause():run()
   window.addEventListener('offline',()=>{if(running&&!paused)waitForNetwork()})
   window.addEventListener('online',()=>{if(waiting)run()})
