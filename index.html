@@ -21,9 +21,10 @@
 </head>
 <body>
 <svg aria-hidden="true" style="position:fixed;width:0;height:0;pointer-events:none">
-  <filter id="paper-curve" x="0%" y="-8%" width="100%" height="116%" color-interpolation-filters="sRGB">
+  <filter id="paper-curve" x="-6%" y="-6%" width="112%" height="112%" color-interpolation-filters="sRGB">
     <feImage id="bend-map" preserveAspectRatio="none" result="bend"/>
     <feDisplacementMap in="SourceGraphic" in2="bend" xChannelSelector="R" yChannelSelector="G" scale="0" result="curved"/>
+    <feDropShadow dx="0" dy="2" stdDeviation="4" flood-color="#301e0c" flood-opacity=".19"/>
   </filter>
 </svg>
 <header><div class="bar">
@@ -79,7 +80,7 @@
   <noscript>请开启 JavaScript 阅读电子书。</noscript>
 </main>
 <footer>
-  <span>少年儿童出版社 · 1980 年代版<small>阅读器 v27</small></span>
+  <span>少年儿童出版社 · 1980 年代版<small>阅读器 v28</small></span>
   <button id="install" hidden>安装到桌面</button>
   <div id="download">
     <div id="download-state" hidden>

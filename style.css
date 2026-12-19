@@ -270,12 +270,13 @@ details h3{margin:16px 0 6px}
 .curl-chapter strong{display:block;text-align:center;font-size:1.2em;line-height:1.5;margin-bottom:1em}
 .curl-chapter p{text-indent:2em;margin-bottom:.65em}
 .curl .show-through{opacity:.085}
-.curl .verso .curl-text{filter:url(#paper-curve)}
+.curl .verso{filter:url(#paper-curve)}
 .curl .verso:before{content:"";position:absolute;inset:0;opacity:var(--lift);box-shadow:inset 0 0 0 1px #68462445,inset 0 0 0 2px #fffef5,inset 0 0 3px 2px #8a66331f}
 .curl .verso:after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px #82643e38,inset 0 0 16px #82643e14}
-.curl .cast,.curl .ridge{position:absolute;left:0;top:-150%;height:300%;transform-origin:0 50%;opacity:var(--lift);will-change:transform}
-.curl .cast{background:linear-gradient(90deg,#25190c6b,#2d1e102b 32%,transparent)}
-.curl .ridge{background:linear-gradient(90deg,#37261466,#c3a27524 24%,#fff9dc44 52%,transparent)}
+.curl .cast,.curl .ridge{position:absolute;left:0;top:-150%;height:300%;width:100px;transform-origin:0 50%;opacity:var(--lift);will-change:transform}
+.curl .cast{background:linear-gradient(90deg,#27180570,#301b0b38 19%,#38210d13 53%,transparent)}
+.curl .ridge{background:linear-gradient(90deg,#39230966,#694b2729 13%,#cba5730d 34%,#fffbed70 58%,transparent)}
+.dark .curl .ridge{background:linear-gradient(90deg,#0009,#0002 20%,#fffae617 58%,transparent)}
 .paged #message{z-index:3}
 @media(max-width:600px){
   .paged #reader{--rim:0px;padding-inline:env(safe-area-inset-left) env(safe-area-inset-right)}

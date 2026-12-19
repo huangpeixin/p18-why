@@ -42,6 +42,7 @@ const pages=(()=>{
     const target=page+direction*columns
     if(target<0&&current.item.n===1)return
     const bounds=paper.getBoundingClientRect()
+    const origin=Math.max(0,Math.min(1,(top-bounds.top)/bounds.height))
     const layer=document.createElement('div')
     layer.className='curl'
     layer.inert=true
@@ -68,7 +69,7 @@ const pages=(()=>{
       under.append(preview)
     }
     if(!reduced.matches){
-      prepareCurve()
+      prepareCurve(returning?1:direction,origin)
       const back=returning?under.firstElementChild.cloneNode(true):duplicate(columns===2&&adjacent?target:page)
       if(columns===1||!adjacent)back.classList.add('show-through')
       else back.style.transform='scaleX(-1)'
@@ -77,7 +78,7 @@ const pages=(()=>{
     paper.append(layer)
     const travel=bounds.width*(columns===1&&!returning?2:1)
     drag={direction,target,adjacent,returning,travel,layer,under,cast,verso,ridge,width:bounds.width,height:bounds.height,
-      origin:Math.max(0,Math.min(1,(top-bounds.top)/bounds.height)),progress:0,vertical:0}
+      origin,progress:0,vertical:0}
     closeObject()
     showTools(false)
   }
@@ -89,8 +90,9 @@ const pages=(()=>{
     const edge=face>0?width:0
     const depth=width*(returning?1-progress:progress)/columns
     const lift=Math.sin(progress*Math.PI)
-    const tilt=face*lift*Math.max(-.32,Math.min(.32,(.5-origin)*.56+vertical/height))
-    const slope=Math.sign(tilt)*Math.min(Math.abs(tilt),depth/height,(width-depth)/height)
+    const tilt=face*lift*((.5-origin)*.55+vertical/height)
+    const limit=Math.min(.34,depth/height,(width-depth)/height)
+    const slope=limit>0?limit*Math.tanh(tilt/limit):0
     const middle=edge-face*depth+slope*((.5-origin)*height-vertical*.5)
     const incline=Math.atan(slope)
     const angle=-incline*2
@@ -104,13 +106,13 @@ const pages=(()=>{
     }
     const originPoint=`${middle}px ${height/2}px`
     verso.style.transformOrigin=originPoint
-    verso.style.clipPath=boundary(edge)
+    verso.style.clipPath=`polygon(${top-slope*24}px -24px,${edge+face*24}px -24px,${edge+face*24}px ${height+24}px,${bottom+slope*24}px ${height+24}px)`
     verso.style.transform=`rotate(${angle}rad) scaleX(-1)`
-    const radius=Math.max(1,Math.min(65,width*.13)*lift)
-    curve.scale.baseVal=radius*.85
+    const radius=Math.min(74,width*.16)*lift
+    curve.scale.baseVal=radius
     for(const strip of [cast,ridge]){
-      strip.style.transform=`translate(${middle}px,${height/2}px) rotate(${-incline}rad) scaleX(${strip===cast?face:-face})`
-      strip.style.width=radius+'px'
+      const span=strip===cast?radius*1.24:-radius
+      strip.style.transform=`translate(${middle}px,${height/2}px) rotate(${-incline}rad) scaleX(${face*span/100})`
     }
     layer.style.setProperty('--lift',lift)
   }
@@ -127,7 +129,11 @@ const pages=(()=>{
     const distance=progress*drag.travel
     const commit=automatic||!cancelled&&speed>-.4&&(distance>width*.3||distance>28&&speed>.45)
     const end=commit?1:0
-    const duration=reduced.matches||cancelled?0:Math.min(390,100+Math.abs(end-progress)*310)
+    const remaining=Math.abs(end-progress)
+    const momentum=Math.max(0,commit?speed:-speed)
+    const duration=reduced.matches||cancelled||!remaining?0:
+      Math.max(115,(105+335*Math.sqrt(remaining))/(1+Math.min(momentum,2)*.28))
+    const tangent=duration?Math.min(2.6,momentum*duration/(drag.travel*remaining)):0
     const start=performance.now()
     drag.settling=true
     drag.destination=commit&&adjacent?target:page
@@ -141,36 +147,38 @@ const pages=(()=>{
         }
         return
       }
-      const eased=automatic?fraction*fraction*(3-2*fraction):1-(1-fraction)**3
+      const eased=fraction*fraction*(3-2*fraction)+tangent*fraction*(1-fraction)**2
       draw(progress+(end-progress)*eased,vertical*(1-eased))
       drag.frame=requestAnimationFrame(settle)
     }
     settle(start)
   }
-  let bendColumns
+  let bendFace,bendOrigin
   const curve=document.querySelector('#paper-curve feDisplacementMap')
-  function prepareCurve(){
-    if(bendColumns===columns)return
+  function prepareCurve(face,origin){
+    if(bendFace===face&&Math.abs(origin-bendOrigin)<.025)return
     const canvas=document.createElement('canvas')
-    canvas.width=256*columns
-    canvas.height=64
+    canvas.width=256
+    canvas.height=128
     const context=canvas.getContext('2d')
     if(!context)return
     const field=context.createImageData(canvas.width,canvas.height)
     for(let col=0;col<canvas.width;col++){
-      const distance=(col+.5)/256-(columns-1)
-      const arc=Math.sin(Math.PI*Math.abs(distance))
+      const position=(col+.5)/canvas.width
+      const reach=face>0?position:1-position
       for(let row=0;row<canvas.height;row++){
         const offset=(row*canvas.width+col)*4
-        const height=(row+.5)/canvas.height-.5
-        field.data[offset]=128+Math.sign(distance)*arc*(78+height*24)
-        field.data[offset+1]=128-arc*(height*135+18)
+        const height=(row+.5)/canvas.height*1.12-.06
+        const bow=1-Math.cos((height-origin)*Math.PI)
+        field.data[offset]=128+face*reach**2*bow*37
+        field.data[offset+1]=128-66*(height-.5)*Math.sin(reach*Math.PI)
         field.data[offset+3]=255
       }
     }
     context.putImageData(field,0,0)
     select('#bend-map').setAttribute('href',canvas.toDataURL())
-    bendColumns=columns
+    bendFace=face
+    bendOrigin=origin
   }
   function display(target){
     resetDrag()
