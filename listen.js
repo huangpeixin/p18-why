@@ -19,10 +19,9 @@ const narrator=(()=>{
   let parts=[],position=0,active=-1,playing=false,run=0,voice
   let heard=new Set()
   let deadline=0,sleepTimer,minutesLeft=0,pronouncing=false
-  const voices=()=>synth?.getVoices().filter(entry=>/^(zh[-_]CN|zh[-_]Hans|cmn)/i.test(entry.lang))||[]
+  const voices=()=>synth?.getVoices().filter(entry=>/^(zh($|[-_](CN|Hans))|cmn)/i.test(entry.lang))||[]
   function chooseVoice(){
-    const available=voices()
-    return available.find(entry=>entry.voiceURI===prefs.voice)||available.find(entry=>entry.localService)||available[0]
+    return prefs.voice?voices().find(entry=>entry.voiceURI===prefs.voice):undefined
   }
   function setTimer(minutes){
     clearTimeout(sleepTimer)
@@ -304,50 +303,81 @@ const narrator=(()=>{
     const session=++run
     setMode('playing')
     updateMedia()
-    if(prefs.playback!=='system'&&offsets?.length===lines.length+1){
-      try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+    try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+    if((prefs.playback==='track'||!synth||!window.SpeechSynthesisUtterance)&&offsets?.length===lines.length+1){
       playTrack(session,index)
       return
     }
     releaseAudio()
     playSystem(session,index)
   }
+  let backgroundSession,interrupted=false
   function playSystem(session,index){
     if(!synth||!window.SpeechSynthesisUtterance){fail();return}
+    interrupted=false
+    backgroundSession=document.hidden?session:null
     try{
-      for(let i=index;i<parts.length;i++){
-        const part=parts[i]
-        const speech=new SpeechSynthesisUtterance(part.text)
+      if(synth.paused)synth.resume()
+      for(let cursor=index;cursor<parts.length;){
+        const first=cursor
+        let text=parts[cursor++].text
+        while(parts[cursor]?.chunk&&text.length+parts[cursor].text.length<=90)text+=parts[cursor++].text
+        const next=cursor
+        const speech=new SpeechSynthesisUtterance(text)
         speech.lang='zh-CN'
         speech.rate=prefs.rate||1
         if(voice)speech.voice=voice
         speech.onstart=()=>{
           if(session!==run||expired())return
-          active=i
-          position=i
-          remember(i)
+          active=position=first
+          remember(first)
           updatePlayer()
-          highlight()
+          if(!document.hidden)highlight()
         }
         speech.onend=()=>{
           if(session!==run)return
-          markHeard(i)
-          if(i===parts.length-1){finish();return}
-          if(i>=position){position=i+1;active=position}
+          for(let line=first;line<next;line++)markHeard(line)
+          if(next===parts.length){finish();return}
+          if(next>position){position=active=next;remember(next)}
         }
-        speech.onerror=()=>{
+        speech.onerror=event=>{
           if(session!==run)return
+          if(document.hidden||event.error==='interrupted'||event.error==='canceled'){
+            remember(position)
+            if(document.hidden||backgroundSession===session){
+              interrupted=true
+              run++
+              synth.cancel()
+              if(!document.hidden)wake()
+              return
+            }
+            pause()
+            message.textContent='朗读已中断，点继续从本句重听。'
+            return
+          }
           fail()
         }
         synth.speak(speech)
       }
     }catch{fail()}
   }
+  let recoveryTimer
   function wake(){
+    clearTimeout(recoveryTimer)
     if(expired()||!playing)return
-    if(track)syncTrack()
-    if(!document.hidden)highlight()
-    if(!track&&synth?.paused)try{synth.resume()}catch{}
+    if(document.hidden){backgroundSession=run;remember(position);return}
+    if(track){syncTrack();highlight();return}
+    highlight()
+    if(synth?.paused)try{synth.resume()}catch{}
+    const session=run
+    recoveryTimer=setTimeout(()=>{
+      if(session!==run||document.hidden||!playing||track||expired())return
+      backgroundSession=null
+      if(interrupted||!synth.speaking&&!synth.pending){
+        pause()
+        resume()
+      }
+    },350)
   }
   if(media){
     const on=(action,handler)=>{try{media.setActionHandler(action,handler)}catch{}}
@@ -423,6 +453,6 @@ const narrator=(()=>{
     else if(parts.length)resume()
     else start()
   }
-  window.addEventListener('pagehide',()=>{if(!track)stop()})
+  window.addEventListener('pagehide',()=>{if(playing&&!track)remember(position)})
   return {stop,highlight,sentences,start,enter,voices,pronounce,endPronunciation,refresh,setTimer,minutes:()=>minutesLeft,rates}
 })()

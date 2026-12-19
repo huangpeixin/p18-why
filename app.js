@@ -333,7 +333,7 @@ const books = Object.entries(palette).flatMap(([subject,colors])=>colors.map((co
 const escapeText = text => String(text??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
 const nameOf = book => book.subject+(book.part?`（${book.part}）`:'')
 const cache = new Map()
-const prefs = {saved:{},size:0,py:false}
+const prefs = {saved:{},size:0,py:false,playback:'system'}
 try{Object.assign(prefs,JSON.parse(localStorage.getItem('why-reader-v1')))}catch{}
 const sizes = [20,23,26,17]
 function persist(){

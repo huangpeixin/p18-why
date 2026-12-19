@@ -170,7 +170,7 @@ const reading=(()=>{
     }
   }
   function audioSettings(){
-    const voices=()=>options([['track','后台朗读'],['','系统默认'],...narrator.voices().map(voice=>[voice.voiceURI,voice.name])],prefs.playback==='system'?prefs.voice||'':'track')
+    const voices=()=>options([['','系统默认'],...narrator.voices().map(voice=>[voice.voiceURI,voice.name]),['track','后台朗读']],prefs.playback==='system'?prefs.voice||'':'track')
     showDialog('朗读设置',`<div class="settings">
       <label>声音<select id="voice">${voices()}</select></label>
       <small id="voice-note"></small>
@@ -183,7 +183,7 @@ const reading=(()=>{
     select('#sleep').onchange=event=>narrator.setTimer(Number(event.target.value))
     select('#voice').onfocus=event=>{event.target.innerHTML=voices()}
     function describeVoice(){
-      select('#voice-note').textContent=prefs.playback==='system'?'系统声音切到后台可能会停止。':'按篇加载音频，听过的篇目可离线播放。'
+      select('#voice-note').textContent=prefs.playback==='system'?'锁屏后若停读，可切换到「后台朗读」。':'按篇加载音频，听过的篇目可离线播放。'
     }
     describeVoice()
     for(const key of ['voice','rate'])select('#'+key).onchange=event=>{
