@@ -641,8 +641,8 @@ async function showNotes(token,item){
   const concepts=await data('concepts').catch(()=>null)
   if(token!==renderToken)return
   const notes=concepts?.concepts.filter(concept=>item.progress.includes(concept.id)&&concept.note)||[]
-  if(notes.length)select('#notes').innerHTML='<details><summary>科学补充</summary>'+notes.map(({note})=>
-    `<h3>${escapeText(note.title)}</h3>${escapeText(note.text)}<br><small>${escapeText(note.source)}</small>`).join('')+'</details>'
+  if(notes.length)select('#notes').innerHTML='<section class="chapter-extra"><h2>科学补充</h2>'+notes.map(({note})=>
+    `<h3>${escapeText(note.title)}</h3>${escapeText(note.text)}<br><small>${escapeText(note.source)}</small>`).join('')+'</section>'
 }
 function openBook(book,fromShelf,origin){
   const animate=fromShelf&&!matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -733,8 +733,8 @@ async function render(continuous=false,canRetry=true){
     }
     setSize()
     saveState()
-    if(item.links.length)article.insertAdjacentHTML('beforeend','<details><summary>相关问题</summary>'+item.links.map(link=>
-      `<a href="#${escapeText(link.v.slice(prefix.length))}/${Number(link.n)}">${escapeText(link.t)}</a>`).join('')+'</details>')
+    if(item.links.length)article.insertAdjacentHTML('beforeend','<section class="chapter-extra"><h2>相关问题</h2>'+item.links.map(link=>
+      `<a href="#${escapeText(link.v.slice(prefix.length))}/${Number(link.n)}">${escapeText(link.t)}</a>`).join('')+'</section>')
     select('#pager').innerHTML=`${item.n>1?`<a href="#${id}/${item.n-1}">上一篇</a>`:'<span></span>'}
       <a href="#home">回书架</a>${item.n<volume.articles.length?`<a href="#${id}/${item.n+1}">下一篇</a>`:'<span></span>'}`
     plates.then(attach=>attach?.(item))

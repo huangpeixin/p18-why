@@ -206,7 +206,10 @@ article img{display:block;margin:24px auto;max-width:100%;max-height:65vh;mix-bl
 #lightbox img{display:block;width:auto;height:auto;max-width:min(92vw,920px);max-height:86dvh;border-radius:14px;background:#fff;box-shadow:0 24px 80px #0009;mix-blend-mode:normal}
 #lightbox-close{position:fixed;top:max(14px,env(safe-area-inset-top));right:14px;width:42px;height:42px;border-radius:50%;background:#ffffff26;color:#fff;font-size:28px;line-height:1;backdrop-filter:blur(8px)}
 details{padding:7px 0;border-top:1px solid var(--rule)}
-details a{display:block;padding:8px 0}
+.chapter-extra{margin:24px 0;line-height:1.8;overflow-wrap:anywhere}
+.chapter-extra h2{padding-top:18px;border-top:1px solid var(--rule);font-size:20px;break-after:avoid}
+.chapter-extra h3{margin:12px 0 4px;font-size:17px;break-after:avoid}
+.chapter-extra a{display:block;padding:8px 0;break-inside:avoid}
 #text{margin-bottom:40px}
 summary{display:flex;align-items:center;justify-content:space-between;gap:12px;cursor:pointer;color:var(--jade);font-weight:600;list-style:none;min-height:44px}
 summary::-webkit-details-marker{display:none}
@@ -218,7 +221,6 @@ summary:after{width:8px;height:8px;color:var(--muted)}
 details[open]>summary:after{transform:rotate(135deg)}
 #gallery button:first-child:before,#turn #previous-page:empty:before,#pager a:first-child:before{transform:rotate(-135deg)}
 #pager a{display:flex;align-items:center;gap:4px;min-height:44px}
-details h3{margin:16px 0 6px}
 #pager{border-top:1px solid var(--rule);padding-top:18px;display:grid;grid-template-columns:1fr auto 1fr}
 #pager a:last-child:not(:only-child){justify-self:end}
 #reader:has(.book-loading) #pager{border:0}
@@ -277,7 +279,6 @@ details h3{margin:16px 0 6px}
 }
 .paged article .notice{margin:0 0 1em;line-height:1.65}
 .paged article img{max-height:50vh;break-inside:avoid}
-.paged article summary{break-after:avoid}
 .paged #text,.curl .chapter-heading~div:nth-of-type(2){margin-bottom:1em}
 .curl,.curl .under,.curl .verso{position:absolute;inset:0;overflow:clip;pointer-events:none}
 .curl{z-index:1;border-radius:inherit}
