@@ -12,10 +12,9 @@ const narrator=(()=>{
   const previous=document.querySelector('#back-line')
   const nextLine=document.querySelector('#next-line')
   const played=document.querySelector('#played')
-  const silence=new Audio(new URL('./assets/silence.wav',location.href).href)
-  silence.loop=true
-  silence.preload='auto'
-  silence.volume=0.02
+  const audio=new Audio()
+  let track=null,offsets=[],lines=[],resumeAt=null
+  let loadingTimer
   const media='mediaSession' in navigator?navigator.mediaSession:null
   let parts=[],position=0,active=-1,playing=false,run=0,voice
   let heard=new Set()
@@ -87,6 +86,7 @@ const narrator=(()=>{
     if(!parts[index])return
     const restart=playing
     pause()
+    resumeAt=null
     active=position=index
     remember(index)
     updatePlayer()
@@ -132,23 +132,113 @@ const narrator=(()=>{
     if(!media)return
     try{media.playbackState='none';media.metadata=null}catch{}
   }
-  function keepAlive(){
-    if(!silence.paused)return
-    const attempt=silence.play()
-    if(attempt?.catch)attempt.catch(()=>{})
-  }
   function releaseAudio(){
-    if(silence.paused)return
-    silence.pause()
-    try{silence.currentTime=0}catch{}
+    clearTimeout(loadingTimer)
+    resumeAt=null
+    if(!track)return
+    track=null
+    audio.onpause=audio.onplaying=audio.ontimeupdate=audio.onended=audio.onerror=audio.onloadedmetadata=null
+    audio.pause()
+    audio.removeAttribute('src')
+    audio.load()
+  }
+  function following(){
+    const next=current.volume.articles[current.item.n]
+    const book=next?current.book:books[books.indexOf(current.book)+1]
+    return book?{book,key:book.id+'/'+(next?.n||1)}:null
+  }
+  function prepareNext(){
+    if(prefs.continuous===false||!navigator.onLine||navigator.connection?.saveData)return
+    const next=following()
+    if(!next||!navigator.serviceWorker?.controller)return
+    if(next.book!==current.book)data('vols/'+next.book.id).catch(()=>{})
+    fetch(`./audio/v1/${next.key}.m4a`).catch(()=>{})
+  }
+  function markHeard(index){
+    if(parts[index]?.paragraph<0||heard.has(index))return
+    heard.add(index)
+    reading.rememberLine(heard)
+  }
+  function syncTrack(){
+    if(!track||!playing||!audio.readyState||expired())return
+    const time=audio.currentTime*1000
+    let line=0
+    while(line+1<lines.length&&offsets[line+1]<=time)line++
+    const index=lines[line]
+    if(active===index)return
+    const last=lines.indexOf(active)
+    if(last>=0&&line>last&&offsets[last+1]===offsets[line]){
+      for(let part=active;part<index;part++)markHeard(part)
+    }
+    active=position=index
+    remember(index)
+    updatePlayer()
+    if(!document.hidden)highlight()
+  }
+  function playTrack(session,index){
+    const url=new URL(`./audio/v1/${current.key}.m4a`,location.href).href
+    const start=resumeAt??offsets[lines.indexOf(index)]/1000
+    resumeAt=null
+    let prepared=false
+    const valid=()=>session===run&&track===url
+    function unavailable(error){
+      if(!valid())return
+      if(error?.name==='NotAllowedError'){
+        pause()
+        message.textContent='请点继续播放。'
+        return
+      }
+      releaseAudio()
+      if(!synth||!window.SpeechSynthesisUtterance){fail();return}
+      message.textContent=navigator.onLine?'音频加载失败，暂用系统声音。':'本篇音频尚未缓存，暂用系统声音。'
+      playSystem(session,active)
+    }
+    try{
+      if(track!==url){
+        track=url
+        audio.src=url
+      }
+      audio.defaultPlaybackRate=audio.playbackRate=prefs.rate||1
+      const seek=()=>{
+        if(!valid())return
+        audio.currentTime=start
+        audio.playbackRate=prefs.rate||1
+      }
+      if(audio.readyState)seek()
+      else audio.onloadedmetadata=seek
+      audio.onerror=unavailable
+      audio.onplaying=()=>{
+        if(!valid())return
+        clearTimeout(loadingTimer)
+        message.textContent=''
+        remember(active)
+        syncTrack()
+        highlight()
+      }
+      audio.ontimeupdate=()=>{
+        if(!valid())return
+        syncTrack()
+        if(playing&&!prepared&&audio.currentTime>0&&audio.duration-audio.currentTime<15){
+          prepared=true
+          prepareNext()
+        }
+      }
+      audio.onpause=()=>{if(valid()&&audio.paused&&!audio.ended&&!audio.error)pause()}
+      audio.onended=()=>{
+        if(!valid()||expired())return
+        for(let part=active;part<parts.length;part++)markHeard(part)
+        finish()
+      }
+      loadingTimer=setTimeout(()=>{if(valid())message.textContent='正在加载本篇音频…'},1800)
+      audio.play().catch(unavailable)
+    }catch(error){unavailable(error)}
   }
   function finish(){
     if(parts.every((part,index)=>part.notice||part.paragraph<0||heard.has(index)))reading.complete()
     remember(0)
-    const next=current.volume.articles[current.item.n]
-    const book=next?current.book:books[books.indexOf(current.book)+1]
-    if(prefs.continuous!==false&&book&&!expired()){
-      history.replaceState(null,'','#'+book.id+'/'+(next?.n||1))
+    const next=following()
+    if(prefs.continuous!==false&&next&&!expired()){
+      history.replaceState(null,'','#'+next.key)
       render(true)
     }else stop()
   }
@@ -170,12 +260,16 @@ const narrator=(()=>{
     if(!playing)return
     playing=false
     run++
-    try{synth.cancel()}catch{}
+    clearTimeout(loadingTimer)
+    message.textContent=''
+    if(track){
+      if(audio.readyState)resumeAt=audio.currentTime
+      audio.pause()
+    }else synth?.cancel()
     position=active>=0?active:position
     setMode('paused')
     updateMedia()
     highlight()
-    releaseAudio()
     if(!document.hidden)showTools(true)
   }
   function resume(){
@@ -192,25 +286,34 @@ const narrator=(()=>{
     active=-1
     setMode('read')
     if(!continuous){
-      setTimer(0)
       releaseAudio()
+      setTimer(0)
       clearMedia()
     }
     message.textContent=''
     highlight()
   }
   function startQueue(index){
-    if(!synth||!window.SpeechSynthesisUtterance)return
     if(expired())return
+    index=sentenceStart(index)
     message.textContent=''
     voice=chooseVoice()
     playing=true
     active=index
     position=index
     const session=++run
-    keepAlive()
     setMode('playing')
     updateMedia()
+    if(prefs.playback!=='system'&&offsets?.length===lines.length+1){
+      try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch{}
+      playTrack(session,index)
+      return
+    }
+    releaseAudio()
+    playSystem(session,index)
+  }
+  function playSystem(session,index){
+    if(!synth||!window.SpeechSynthesisUtterance){fail();return}
     try{
       for(let i=index;i<parts.length;i++){
         const part=parts[i]
@@ -228,10 +331,7 @@ const narrator=(()=>{
         }
         speech.onend=()=>{
           if(session!==run)return
-          if(part.paragraph>=0&&!heard.has(i)){
-            heard.add(i)
-            reading.rememberLine(heard)
-          }
+          markHeard(i)
           if(i===parts.length-1){finish();return}
           if(i>=position){position=i+1;active=position}
         }
@@ -245,9 +345,9 @@ const narrator=(()=>{
   }
   function wake(){
     if(expired()||!playing)return
+    if(track)syncTrack()
     if(!document.hidden)highlight()
-    try{if(synth.paused)synth.resume()}catch{}
-    keepAlive()
+    if(!track&&synth?.paused)try{synth.resume()}catch{}
   }
   if(media){
     const on=(action,handler)=>{try{media.setActionHandler(action,handler)}catch{}}
@@ -260,20 +360,19 @@ const narrator=(()=>{
   document.addEventListener('visibilitychange',wake)
   window.addEventListener('focus',wake)
   window.addEventListener('pageshow',event=>{
-    if(event.persisted&&current)enter(false)
+    if(event.persisted&&current&&!parts.length)enter(false)
     wake()
   })
   function start(paragraph,sentence,beginning=false){
     endPronunciation()
-    if(!synth||!window.SpeechSynthesisUtterance){
-      message.textContent='当前浏览器不支持朗读，请用系统浏览器打开。'
-      return
-    }
     if(playing)pause()
+    resumeAt=null
     const notice=document.querySelector('article .notice')?.textContent
     parts=[{text:current.item.title,paragraph:-1},...(notice?[{text:notice,notice:true}]:[]),...current.item.paras.flatMap((text,paragraph)=>
       sentences(text,paragraph).map((line,sentence)=>({...line,paragraph,sentence})))].filter(part=>part.text.trim())
     if(!parts.length)return
+    offsets=typeof audioTracks==='undefined'?null:audioTracks[current.book.id]?.[current.item.n-1]
+    lines=parts.flatMap((part,index)=>part.chunk?[]:[index])
     const index=paragraph===undefined?(beginning?0:saved()):parts.findIndex(part=>part.paragraph===paragraph&&part.sentence===sentence)
     startQueue(parts[index]?sentenceStart(index):0)
     if(!beginning)showTools(true)
@@ -300,6 +399,10 @@ const narrator=(()=>{
   }
   function refresh(){
     if(parts.length)updatePlayer()
+    if(track&&prefs.playback!=='system'){
+      audio.defaultPlaybackRate=audio.playbackRate=prefs.rate||1
+      return
+    }
     if(playing){pause();resume()}
   }
   speed.onclick=()=>{
@@ -320,7 +423,6 @@ const narrator=(()=>{
     else if(parts.length)resume()
     else start()
   }
-  silence.addEventListener('pause',()=>{if(playing&&silence.paused)pause()})
-  window.addEventListener('pagehide',()=>stop())
+  window.addEventListener('pagehide',()=>{if(!track)stop()})
   return {stop,highlight,sentences,start,enter,voices,pronounce,endPronunciation,refresh,setTimer,minutes:()=>minutesLeft,rates}
 })()

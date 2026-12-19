@@ -1,6 +1,6 @@
-const shell='p18-why-shell-v34'
+const shell='p18-why-shell-v35'
 const reading='p18-why-reading-v2'
-const assets=['./','index.html','style.css','app.js','listen.js','reading.js','pages.js','terms.js','segments.js','offline.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png','assets/silence.wav']
+const assets=['./','index.html','style.css','app.js','listen.js','tracks.js','reading.js','pages.js','terms.js','segments.js','offline.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png']
 assets.push('medical.js','assets/wenkai.woff2','assets/fangsong.woff2')
 const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>event.waitUntil((async()=>{
@@ -49,13 +49,45 @@ async function read(request){
   if(response.ok)await cache.put(request,response.clone()).catch(()=>{})
   return response
 }
+const downloads=new Map()
+async function loadAudio(url){
+  const cache=await caches.open('p18-why-audio-v1').catch(()=>null)
+  const saved=await cache?.match(url)
+  if(saved)return saved.blob()
+  const controller=new AbortController()
+  const timer=setTimeout(()=>controller.abort(),25000)
+  try{
+    const response=await fetch(url,{signal:controller.signal})
+    if(response.status!==200||response.headers.get('Content-Type')?.includes('text/html'))throw new Error('音频加载失败')
+    const blob=await response.blob()
+    if(!blob.size)throw new Error('音频为空')
+    await cache?.put(url,new Response(blob)).catch(()=>{})
+    return blob
+  }finally{clearTimeout(timer)}
+}
+async function playAudio(request){
+  const url=request.url
+  if(!downloads.has(url))downloads.set(url,loadAudio(url).finally(()=>downloads.delete(url)))
+  const blob=await downloads.get(url)
+  const headers={'Accept-Ranges':'bytes','Content-Type':'audio/mp4','Content-Length':String(blob.size)}
+  const range=/^bytes=(\d*)-(\d*)$/.exec(request.headers.get('Range')||'')
+  if(!range||!range[1]&&!range[2])return new Response(blob,{headers})
+  const start=range[1]?Number(range[1]):Math.max(0,blob.size-Number(range[2]))
+  const end=range[1]&&range[2]?Math.min(Number(range[2]),blob.size-1):blob.size-1
+  if(start>end)return new Response(null,{status:416,headers:{'Content-Range':`bytes */${blob.size}`}})
+  headers['Content-Length']=String(end-start+1)
+  headers['Content-Range']=`bytes ${start}-${end}/${blob.size}`
+  return new Response(blob.slice(start,end+1),{status:206,headers})
+}
 self.addEventListener('fetch',event=>{
   const request=event.request
   if(request.method!=='GET'||request.headers.has('X-Book-Download'))return
   const url=new URL(request.url)
   url.search=''
   url.hash=''
-  if(urls.has(url.href)){
+  if(url.href.startsWith(self.registration.scope+'audio/v1/')&&url.pathname.endsWith('.m4a')){
+    event.respondWith(playAudio(request))
+  }else if(urls.has(url.href)){
     event.respondWith(caches.open(shell).then(async cache=>await cache.match(url.href)||fetch(request)))
   }else if(['data/','assets/illus/','assets/photos/'].some(path=>url.href.startsWith(self.registration.scope+path))){
     event.respondWith(read(request))
