@@ -170,10 +170,9 @@ const reading=(()=>{
     }
   }
   function audioSettings(){
-    const voices=()=>options([['','系统默认'],...narrator.voices().map(voice=>[voice.voiceURI,voice.name]),['track','后台朗读']],prefs.playback==='system'?prefs.voice||'':'track')
+    const voices=()=>options([['','系统默认'],...narrator.voices().map(voice=>[voice.voiceURI,voice.name])],prefs.voice||'')
     showDialog('朗读设置',`<div class="settings">
       <label>声音<select id="voice">${voices()}</select></label>
-      <small id="voice-note"></small>
       <label>语速<select id="rate">${options(narrator.rates.map(rate=>[rate,rate+' ×']),prefs.rate||1)}</select></label>
       <label>连续朗读<input type="checkbox" id="continuous" ${prefs.continuous!==false?'checked':''}></label>
       <label>定时停止<select id="sleep">${options([[0,'关闭'],[15,'15 分钟'],[30,'30 分钟'],[60,'60 分钟']],narrator.minutes())}</select></label>
@@ -182,17 +181,9 @@ const reading=(()=>{
     select('#continuous').onchange=event=>{prefs.continuous=event.target.checked;persist()}
     select('#sleep').onchange=event=>narrator.setTimer(Number(event.target.value))
     select('#voice').onfocus=event=>{event.target.innerHTML=voices()}
-    function describeVoice(){
-      select('#voice-note').textContent=prefs.playback==='system'?'锁屏后若停读，可切换到「后台朗读」。':'按篇加载音频，听过的篇目可离线播放。'
-    }
-    describeVoice()
     for(const key of ['voice','rate'])select('#'+key).onchange=event=>{
       if(key==='rate')prefs.rate=Number(event.target.value)
-      else{
-        prefs.playback=event.target.value==='track'?'track':'system'
-        if(prefs.playback==='system')prefs.voice=event.target.value
-        describeVoice()
-      }
+      else prefs.voice=event.target.value
       persist()
       narrator.refresh()
     }
