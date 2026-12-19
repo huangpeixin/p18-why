@@ -20,20 +20,40 @@
   <img src="mark.svg" width="54" height="54" alt="">
   <p role="status">正在检查更新…</p>
   <a href="./">回书架</a><a href="update.html" hidden>重试</a>
+  <noscript>请开启 JavaScript 后重试。</noscript>
 </main>
 <script>
 const statusText=document.querySelector('p')
-async function update(){
+async function check(){
   const workers=navigator.serviceWorker
   if(!workers)throw new Error('当前浏览器不支持离线更新。')
-  const registration=await workers.register('./sw.js',{updateViaCache:'none'})
-  if(!registration.installing&&!registration.waiting)await registration.update()
+  if(!navigator.onLine)throw new Error('网络已断开，请联网后重试。')
+  const current=await workers.getRegistration('./')
+  if(!current)return workers.register('./sw.js',{updateViaCache:'none'})
+  if(current.installing||current.waiting)return current
+  return current.update()
+}
+async function update(){
+  let timer
+  const registration=await Promise.race([
+    check(),
+    new Promise((resolve,reject)=>{
+      timer=setTimeout(()=>reject(new Error('检查超时。可以先回书架阅读，稍后再试。')),8000)
+    })
+  ]).finally(()=>clearTimeout(timer))
   const worker=registration.installing||registration.waiting||registration.active
   if(!worker)throw new Error('阅读器尚未就绪，请重试。')
   if(worker.state!=='activated'){
-    statusText.textContent='正在更新阅读器…'
+    statusText.textContent='正在下载新版，可以先回书架阅读。'
     await new Promise((resolve,reject)=>{
+      const limit=setTimeout(()=>{
+        worker.removeEventListener('statechange',changed)
+        reject(new Error('新版还在后台安装，可以先回书架阅读。'))
+      },15000)
       function changed(){
+        if(worker.state!=='activated'&&worker.state!=='redundant')return
+        clearTimeout(limit)
+        worker.removeEventListener('statechange',changed)
         if(worker.state==='activated')resolve()
         if(worker.state==='redundant')reject(new Error('更新未完成，请检查网络和剩余空间。'))
       }
@@ -41,12 +61,14 @@ async function update(){
       changed()
     })
   }
+  statusText.textContent='检查完成，正在返回书架…'
+  location.replace('./')
 }
-Promise.race([update(),new Promise((resolve,reject)=>setTimeout(()=>reject(new Error('更新超时，请稍后重试。')),60000))])
-  .then(()=>location.replace('./'))
-  .catch(error=>{
+update().catch(error=>{
     statusText.textContent=error instanceof TypeError?'无法连接更新服务，请检查网络。':error.message
-    document.querySelector('a[hidden]').hidden=false
+    const retry=document.querySelector('a[hidden]')
+    retry.href=location.href
+    retry.hidden=false
   })
 </script>
 </html>

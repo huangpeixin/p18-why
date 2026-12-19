@@ -211,6 +211,41 @@ async function initOffline(){
   button.hidden=false
   button.disabled=true
   button.textContent='正在准备离线阅读…'
+  const link=select('#check-update')
+  let checking=false,resetLabel
+  link.onclick=async event=>{
+    event.preventDefault()
+    if(checking)return
+    if(!navigator.onLine||running||waiting){
+      showDialog('检查更新',navigator.onLine?'请等离线保存完成后再检查更新。':'请联网后再检查更新。')
+      return
+    }
+    checking=true
+    clearTimeout(resetLabel)
+    link.textContent='检查中…'
+    let timeout
+    try{
+      const result=await Promise.race([
+        (async()=>{
+          const current=await navigator.serviceWorker.getRegistration('./')
+          if(!current)return navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'})
+          if(current.installing||current.waiting)return current
+          return current.update()
+        })(),
+        new Promise(resolve=>{timeout=setTimeout(()=>resolve(null),8000)})
+      ])
+      if(!result)link.textContent='超时，重试'
+      else if(result.installing||result.waiting||result.active?.state==='activating')link.textContent='后台更新中'
+      else if(result.active&&result.active===navigator.serviceWorker.controller)link.textContent='已是最新'
+      else location.reload()
+    }catch{
+      link.textContent=navigator.onLine?'失败，重试':'已断网'
+    }finally{
+      clearTimeout(timeout)
+      checking=false
+      resetLabel=setTimeout(()=>{link.textContent='检查更新'},5000)
+    }
+  }
   let timer
   try{
     if(!('caches' in window))throw new DOMException('Cache Storage 不可用','SecurityError')
@@ -235,12 +270,6 @@ async function initOffline(){
     window.addEventListener('online',checkUpdate)
     window.addEventListener('hashchange',()=>requestAnimationFrame(applyUpdate))
     document.addEventListener('close',applyUpdate,true)
-    select('#check-update').onclick=event=>{
-      if(!navigator.onLine||running||waiting){
-        event.preventDefault()
-        showDialog('检查更新',navigator.onLine?'请等离线保存完成后再检查更新。':'请联网后再检查更新。')
-      }
-    }
   }catch(error){
     show('离线阅读未就绪',error.name==='SecurityError'?failure(error):'书架未能离线保存，请联网重试。','重试',[String(error)])
     button.onclick=()=>initOffline()
