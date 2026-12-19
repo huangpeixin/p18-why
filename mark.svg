@@ -1,1 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 40 40"><rect width="40" height="40" rx="10" fill="#164e40"/><path d="M6 12Q13 10 20 15Q27 10 34 12V29Q26 28 20 32Q14 28 6 29Z" fill="#fcf8e5"/><path d="M20 15V32" stroke="#164e40" stroke-width="2"/><circle cx="20" cy="8" r="3" fill="#ffba72"/></svg>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+  <title>十万个为什么</title>
+  <defs>
+    <linearGradient id="jade" x2=".35" y2="1">
+      <stop stop-color="#216653"/>
+      <stop offset="1" stop-color="#093e35"/>
+    </linearGradient>
+  </defs>
+  <rect width="100" height="100" rx="23" fill="url(#jade)"/>
+  <g fill="#fff8df">
+    <path d="M29 30C29 19 38 11 51 11C64 11 72 18 72 28C72 42 55 42 54 52H45C44 39 60 37 60 28C60 23 56 20 51 20C45 20 41 24 40 31Z"/>
+    <path d="M15 57Q32 60 48 78V87Q33 74 15 74ZM85 57Q68 60 52 78V87Q67 74 85 74Z"/>
+    <path d="M10 65H12V77Q29 77 44 89Q27 82 10 82ZM90 65H88V77Q71 77 56 89Q73 82 90 82Z" fill="#c6d9bd"/>
+  </g>
+  <g transform="rotate(-22 50 63)">
+    <circle cx="50" cy="63" r="7" fill="#ffbd58"/>
+    <path d="M42 60C30 62 34 66 50 66S70 62 58 60" fill="none" stroke="#124d40" stroke-width="4"/>
+    <path d="M42 60C30 62 34 66 50 66S70 62 58 60" fill="none" stroke="#ffda85" stroke-width="2.4" stroke-linecap="round"/>
+  </g>
+</svg>

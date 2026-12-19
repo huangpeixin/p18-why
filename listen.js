@@ -124,7 +124,7 @@ const narrator=(()=>{
     try{
       if('MediaMetadata' in window)media.metadata=new MediaMetadata({
         title,artist:bookName(),album:'十万个为什么',
-        artwork:[{src:new URL('./icon-512.png',location.href).href,sizes:'512x512',type:'image/png'}]
+        artwork:[{src:new URL('./icon-512.png?v=34',location.href).href,sizes:'512x512',type:'image/png'}]
       })
     }catch{}
   }
