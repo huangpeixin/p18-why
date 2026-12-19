@@ -63,9 +63,16 @@ const pages=(()=>{
       heading.textContent=upcoming?.title||'回书架'
       if(upcoming)preview.append(sheet.querySelector('.chapter-heading').cloneNode(true))
       preview.append(heading)
-      for(const paragraph of upcoming?.paras.slice(0,3)||[]){
+      for(const [index,paragraph] of (upcoming?.paras.slice(0,3)||[]).entries()){
         const excerpt=document.createElement('p')
-        excerpt.textContent=paragraph
+        const note=medicalNote(current.book.id,upcoming.n,index)
+        if(note){
+          const annotation=document.createElement('span')
+          annotation.className='medical-note'
+          annotation.textContent='批注　'+note
+          excerpt.append(annotation)
+        }
+        excerpt.append(paragraph)
         preview.append(excerpt)
       }
       preview.style.setProperty('--size',sheet.style.getPropertyValue('--size'))

@@ -5,7 +5,15 @@
 
 电子版资料来自 mazingyu/shiwan-ge-weishenme-1980s，版本 63c34e1509755c4bc162ee4cae3feae487bfee43。
 
-轻点正文呼出工具栏。长按句子从这里朗读，左右滑动切篇。在阅读设置开启词语点读后，轻点词语听整词读音，展开单字可查字义。带虚线的词同时展示照片或书中插图。阅读位置、收藏和声音偏好仅保存在本机。后台朗读依赖设备语音服务和浏览器的后台策略。支持 CSS 自定义高亮的浏览器会标出当前字，语音引擎提供的词边界用于校准进度，回调间隔内按语速估算。
+轻点正文呼出工具栏，左右滑动切篇。打开“长按读词”后，长按词语听读音、看释义，轻点虚线词看图。长按标点从该句开始朗读，关闭读词后也可长按正文起读。朗读随语音开始事件高亮整句。阅读位置、收藏和声音偏好仅保存在本机。后台朗读依赖设备语音服务和浏览器的后台策略。
+
+医学上下册的补充说明保存在 `medical.js`，按册、篇号和从零开始的段落序号定位，置于相关段落前。修改原文分段时需要复核对应位置。批注只覆盖已识别的问题，未经临床专家逐句审校。
+
+部分批注的核对资料
+
+- 医学上册第 51、117 篇参考 [NHS 冻伤](https://www.nhs.uk/conditions/frostbite/) 和 [NCCIH 大蒜的安全性](https://www.nccih.nih.gov/health/garlic)。
+- 医学下册第 15、16、50、98、120 篇参考 NHS 的[眼外伤](https://www.nhs.uk/conditions/eye-injuries/)、[严重过敏反应](https://www.nhs.uk/conditions/anaphylaxis/)和[烧烫伤](https://www.nhs.uk/conditions/burns-and-scalds/)。
+- 医学上册第 105 篇、下册第 70、111 篇参考 [WHO 腹泻病](https://www.who.int/news-room/fact-sheets/detail/diarrhoeal-disease)，下册第 100、101 篇参考 [WHO 天花](https://www.who.int/health-topics/smallpox)。
 
 `segments.js` 按分册和篇号保存正文的词首位置，每个 UTF-16 代码单元占一位。修改正文或 `terms.js` 科学词表后，在装有 jieba 0.42.1 的 Python 3 环境运行 `python segment.py` 重新生成。分词时参考本地整词词典，阅读时无需 Python 或外部服务。索引不可用时回退到内置术语和浏览器分词。
 

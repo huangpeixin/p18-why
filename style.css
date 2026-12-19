@@ -157,11 +157,9 @@ article.load-error button{background:var(--jade);color:var(--paper);padding:10px
 }
 .speaking:not(h1){background:#eaf0df;border-radius:3px;-webkit-box-decoration-break:clone;box-decoration-break:clone}
 h1.speaking{color:var(--jade)}
-::highlight(read-aloud){color:#12624a}
-::highlight(reading-now){color:#fff;background-color:#13634e}
-.dark ::highlight(read-aloud){color:#a2ebc7}
-.dark ::highlight(reading-now){color:#112720;background-color:#a2ebc7}
 article .notice{display:block;margin-top:12px;color:#935130}
+.medical-note{display:block;text-indent:0;text-align:start;border-inline-start:2px solid var(--jade);padding-inline-start:.85em;margin:1.3em 0 .8em;font:normal .86em/1.75 system-ui;color:var(--ink);break-inside:avoid;break-after:avoid}
+.medical-note b{color:var(--jade);font-weight:600;margin-right:.65em}
 article small,#results small{color:var(--muted);font-size:14px}
 [data-font=kai]{--reading:WenKai,"Kaiti SC",KaiTi,serif}
 [data-font=fang]{--reading:Zhuque,WenKai,FangSong,"STFangsong",serif}
@@ -387,7 +385,7 @@ body:has(dialog[open]){overflow:hidden}
 #progress{position:fixed;inset:0 0 auto;height:2px;background:#629875;transform:scaleX(0);transform-origin:left;z-index:3}
 #text,#lightbox-photo{touch-action:pan-y pinch-zoom}
 #listen,#text>p>span{-webkit-touch-callout:none}
-#text [data-sound]{cursor:help}
+#text [data-word]{-webkit-user-select:none;user-select:none}
 .settings>label,.fonts{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:58px;border-bottom:1px solid var(--rule)}
 .settings label{cursor:pointer}
 .fonts{gap:2px;white-space:nowrap;padding-block:5px}
@@ -426,7 +424,6 @@ body:has(dialog[open]){overflow:hidden}
 #characters details[open]{padding-bottom:10px}
 #characters summary{font:700 20px/1.6 var(--serif)}
 #object-note:empty,#object-credit:empty{display:none}
-#text [data-sound]:active{background:color-mix(in srgb,var(--jade) 14%,transparent)}
 #gallery{display:flex;align-items:center;justify-content:center;gap:16px;position:fixed;inset:auto 0 max(8px,env(safe-area-inset-bottom));font-size:14px}
 #gallery button{width:44px;height:44px;font:28px/1 sans-serif;color:white}
 #lightbox img{max-height:calc(100dvh - 142px)}

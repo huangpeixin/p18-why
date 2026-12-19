@@ -67,7 +67,6 @@ const reading=(()=>{
     return `<a class="chapter${done?' read':''}" href="#${current.book.id}/${item.n}"${selected?' aria-current="page"':''} aria-label="${item.n} ${escapeText(item.title)} ${label}"><span>${item.n}</span>${escapeText(item.title)}</a>`
   }
   function notice(book,item){
-    if(book.subject==='医学')return '这是旧版医学读物。身体不舒服请告诉大人，听医生的建议，不要照书用药或治疗。'
     if(book.id==='动物_1'&&item.n===141)return '安全提醒：不要自行处理或食用河豚。旧版中有关家庭处理的段落已删去。'
     if(book.id==='动物_2'&&[18,19].includes(item.n))return '遇到蛇请远离，让大人找专业人员处理，不要靠近辨认或捕捉。'
     if(book.id==='化学_1'&&item.n===35)return '安全提醒：不要在室内烧炭取暖。怀疑一氧化碳中毒时，立即离开现场，到安全处求助。'
@@ -154,8 +153,8 @@ const reading=(()=>{
       </div>
       <label>外观<select id="theme">${options([['','跟随系统'],['light','日间'],['dark','夜间']],prefs.theme||'')}</select></label>
       <label>拼音<input type="checkbox" id="py" ${prefs.py?'checked':''}></label>
-      <label>词语点读<input type="checkbox" id="lookup" ${prefs.lookup?'checked':''}></label>
-      <small>轻点词语听读音、看释义。虚线词有配图。</small>
+      <label>长按读词<input type="checkbox" id="lookup" ${prefs.lookup?'checked':''}></label>
+      <small>长按词语听读音、看释义。轻点虚线词看图。</small>
     </div>`)
     select('#layout').onchange=event=>reflow(()=>{prefs.layout=event.target.value})
     select('.fonts').onchange=event=>reflow(()=>{
@@ -177,7 +176,7 @@ const reading=(()=>{
       <label>语速<select id="rate">${options(narrator.rates.map(rate=>[rate,rate+' ×']),prefs.rate||1)}</select></label>
       <label>连续朗读<input type="checkbox" id="continuous" ${prefs.continuous!==false?'checked':''}></label>
       <label>定时停止<select id="sleep">${options([[0,'关闭'],[15,'15 分钟'],[30,'30 分钟'],[60,'60 分钟']],narrator.minutes())}</select></label>
-      <small>长按正文，从那一句开始听。</small>
+      <small>${prefs.lookup?'长按标点从该句开始听，长按词语听读音。':'长按正文，从那一句开始听。'}</small>
     </div>`)
     select('#continuous').onchange=event=>{prefs.continuous=event.target.checked;persist()}
     select('#sleep').onchange=event=>narrator.setTimer(Number(event.target.value))
@@ -250,15 +249,20 @@ const reading=(()=>{
       const book=pages.active&&!!target.closest('#paper')
       if((!book&&!target.closest('#article,#listen,#lightbox'))||target.closest('summary,a,#gallery,#lightbox-close,#page-chapter'))return
       const sentence=target.closest('#text>p>span')
+      const word=prefs.lookup&&target.closest('#text [data-word]')
       if(target.closest('#listen')&&event.pointerType!=='touch')return
       gesture={left:event.clientX,top:event.clientY,photo:lightbox.open,mobile:event.pointerType==='touch',
-        book,id:event.pointerId,last:event.clientX,time:event.timeStamp,speed:0,
-        word:book&&target.closest('#text [data-sound]:not(.object)')}
+        book,id:event.pointerId,last:event.clientX,time:event.timeStamp,speed:0}
       if(sentence||target.closest('#listen'))gesture.timer=setTimeout(()=>{
         held=true
         cancel()
         window.getSelection()?.removeAllRanges()
         if(!sentence){audioSettings();return}
+        if(word){
+          if(word.matches('.object'))showObject(word,true)
+          else lookup(word)
+          return
+        }
         const paragraph=sentence.parentElement
         narrator.start([...paragraph.parentElement.children].indexOf(paragraph),[...paragraph.children].indexOf(sentence))
       },520)
@@ -299,14 +303,9 @@ const reading=(()=>{
         gesture=null
         return
       }
-      const {left,top,photo,mobile,word}=gesture
+      const {left,top,photo,mobile}=gesture
       cancel()
       const distance=event.clientX-left
-      if(mobile&&word&&word.contains(event.target)&&Math.hypot(distance,event.clientY-top)<8){
-        held=true
-        lookup(word)
-        return
-      }
       if(!mobile||Math.abs(distance)<Math.max(55,Math.abs(event.clientY-top)*2))return
       held=true
       const direction=distance<0?1:-1
@@ -319,11 +318,9 @@ const reading=(()=>{
       if(event.target.closest('#text>p>span,#listen')&&(held||gesture?.mobile))event.preventDefault()
     })
     document.addEventListener('click',event=>{
-      const glyph=!event.target.closest('.object')&&event.target.closest('#text [data-sound]')
-      if(held&&event.detail||glyph){
+      if(held&&event.detail){
         event.preventDefault()
         event.stopPropagation()
-        if(!held&&glyph)lookup(glyph)
         held=false
       }
     },true)

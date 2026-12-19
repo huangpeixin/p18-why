@@ -20,60 +20,6 @@ const narrator=(()=>{
   let parts=[],position=0,active=-1,playing=false,run=0,voice
   let heard=new Set()
   let deadline=0,sleepTimer,minutesLeft=0,pronouncing=false
-  let cursor=0,clock,spokenNode,letters=[],lastBoundary=0
-  function clearCursor(){
-    clearInterval(clock)
-    spokenNode=null
-    letters=[]
-    CSS.highlights?.delete('read-aloud')
-    CSS.highlights?.delete('reading-now')
-  }
-  function pointAt(index){
-    cursor=index
-    if(document.hidden||!spokenNode)return
-    const letter=letters[index]
-    if(!letter)return
-    const currentRange=new Range()
-    currentRange.setStart(letter.node,letter.offset)
-    currentRange.setEnd(letter.node,letter.offset+1)
-    if(CSS.highlights){
-      const elapsed=currentRange.cloneRange()
-      elapsed.setStart(letters[0].node,0)
-      elapsed.setEnd(letter.node,letter.offset)
-      CSS.highlights.set('read-aloud',new Highlight(elapsed))
-      CSS.highlights.set('reading-now',new Highlight(currentRange))
-    }
-    if(pages.active)pages.follow(currentRange)
-    if(tools.classList.contains('player')&&!tools.classList.contains('tucked')&&!tools.matches(':focus-within,:hover')){
-      const line=currentRange.getBoundingClientRect()
-      if(line.bottom>innerHeight-tools.offsetHeight-30&&line.top<innerHeight)showTools(false)
-    }
-  }
-  function track(node){
-    spokenNode=node
-    letters=[]
-    const walker=document.createTreeWalker(node,NodeFilter.SHOW_TEXT)
-    while(walker.nextNode()){
-      const text=walker.currentNode
-      if(text.parentElement.closest('rt'))continue
-      for(let offset=0;offset<text.length;offset++)letters.push({node:text,offset})
-    }
-    pointAt(cursor)
-  }
-  function beginCursor(speech){
-    clearCursor()
-    cursor=0
-    lastBoundary=performance.now()
-    highlight()
-    clock=setInterval(()=>{
-      if(cursor+1>=speech.text.length){clearInterval(clock);return}
-      const delay=/[，。？！、：；]/.test(speech.text[cursor])?320:230
-      if(performance.now()-lastBoundary>=delay/speech.rate){
-        lastBoundary=performance.now()
-        pointAt(cursor+1)
-      }
-    },50)
-  }
   const voices=()=>synth?.getVoices().filter(entry=>/^(zh[-_]CN|zh[-_]Hans|cmn)/i.test(entry.lang))||[]
   function chooseVoice(){
     const available=voices()
@@ -104,11 +50,14 @@ const narrator=(()=>{
     try{return Number(localStorage.getItem('why-speech:'+current.key))||0}catch{return 0}
   }
 
-  function sentences(text){
-    return (text.match(/[^。！？；\n]*[。！？；\n]+[”’」』）】]*|[^。！？；\n]+$/gu)||[]).flatMap(sentence=>{
-      if(sentence.length<=44)return [sentence]
-      return sentence.match(/[^，：]*[，：]+[”’」』]*|[^，：]+$/gu)
+  function sentences(text,paragraph){
+    const lines=(text.match(/[^。！？；\n]*[。！？；\n]+[”’」』）】]*|[^。！？；\n]+$/gu)||[]).flatMap((sentence,group)=>{
+      const chunks=sentence.length<=44?[sentence]:sentence.match(/[^，：]*[，：]+[”’」』]*|[^，：]+$/gu)
+      return chunks.map((text,chunk)=>({text,group,chunk,remaining:chunks.length-chunk-1}))
     })
+    const note=medicalNote(current.book.id,current.item.n,paragraph)
+    if(note)lines.unshift({text:'批注。'+note+'以下是原文。',note})
+    return lines
   }
   function setMode(mode){
     const player=parts.length>0
@@ -121,15 +70,20 @@ const narrator=(()=>{
     label.textContent=mode==='playing'?'暂停':mode==='paused'?'继续':'朗读'
     icon.setAttribute('d',mode==='playing'?pauseIcon:mode==='paused'?playIcon:speaker)
   }
+  function sentenceStart(index){
+    const part=parts[index]
+    if(part?.group===undefined)return index
+    return index-part.chunk
+  }
   function updatePlayer(){
     speed.textContent=(prefs.rate||1)+'×'
     previous.disabled=position===0
-    nextLine.disabled=position>=parts.length-1
+    nextLine.disabled=position+(parts[position]?.remaining||0)>=parts.length-1
     played.max=parts.length
     played.value=position+1
   }
   function step(delta){
-    const index=position+delta
+    const index=delta<0?sentenceStart(sentenceStart(position)-1):position+(parts[position]?.remaining||0)+1
     if(!parts[index])return
     const restart=playing
     pause()
@@ -140,18 +94,19 @@ const narrator=(()=>{
     else highlight(true)
   }
   function highlight(preview=false){
-    document.querySelector('#article .speaking')?.classList.remove('speaking')
-    if(!playing)clearCursor()
+    document.querySelectorAll('#article .speaking').forEach(node=>node.classList.remove('speaking'))
     if(!playing&&!preview)return
     const part=parts[active]
     if(!part)return
     const node=part.notice?document.querySelector('.notice'):part.paragraph<0?document.querySelector('article h1'):document.querySelector('#text')?.children[part.paragraph]?.children[part.sentence]
     if(!node)return
-    node.classList.add('speaking')
-    if(playing)track(node)
+    if(part.group===undefined)node.classList.add('speaking')
+    else for(const line of node.parentElement.querySelectorAll(`[data-group="${part.group}"]`))line.classList.add('speaking')
     if(document.hidden)return
-    if(pages.active){if(!playing)pages.follow(node);return}
+    if(pages.active)pages.follow(node)
     const bounds=node.getBoundingClientRect()
+    if(bounds.bottom>innerHeight-tools.offsetHeight-30&&bounds.top<innerHeight&&tools.classList.contains('player')&&!tools.matches(':focus-within,:hover'))showTools(false)
+    if(pages.active)return
     if(bounds.top<64||bounds.top>innerHeight*.7){
       window.scrollBy({top:bounds.top-90,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'})
     }
@@ -269,16 +224,10 @@ const narrator=(()=>{
           position=i
           remember(i)
           updatePlayer()
-          beginCursor(speech)
-        }
-        speech.onboundary=event=>{
-          if(session!==run||active!==i||event.name==='sentence'||event.charIndex>=part.text.length)return
-          lastBoundary=performance.now()
-          pointAt(Math.max(cursor,event.charIndex))
+          highlight()
         }
         speech.onend=()=>{
           if(session!==run)return
-          if(active===i)clearCursor()
           if(part.paragraph>=0&&!heard.has(i)){
             heard.add(i)
             reading.rememberLine(heard)
@@ -323,10 +272,10 @@ const narrator=(()=>{
     if(playing)pause()
     const notice=document.querySelector('article .notice')?.textContent
     parts=[{text:current.item.title,paragraph:-1},...(notice?[{text:notice,notice:true}]:[]),...current.item.paras.flatMap((text,paragraph)=>
-      sentences(text).map((text,sentence)=>({text,paragraph,sentence})))].filter(part=>part.text.trim())
+      sentences(text,paragraph).map((line,sentence)=>({...line,paragraph,sentence})))].filter(part=>part.text.trim())
     if(!parts.length)return
     const index=paragraph===undefined?(beginning?0:saved()):parts.findIndex(part=>part.paragraph===paragraph&&part.sentence===sentence)
-    startQueue(parts[index]?index:0)
+    startQueue(parts[index]?sentenceStart(index):0)
     if(!beginning)showTools(true)
   }
   function enter(continuous){

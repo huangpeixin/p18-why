@@ -1,7 +1,7 @@
-const shell='p18-why-shell-v32'
+const shell='p18-why-shell-v33'
 const reading='p18-why-reading-v2'
 const assets=['./','index.html','style.css','app.js','listen.js','reading.js','pages.js','terms.js','segments.js','offline.js','mark.svg','pond.webp','manifest.webmanifest','icon-192.png','icon-512.png','assets/silence.wav']
-assets.push('assets/wenkai.woff2','assets/fangsong.woff2')
+assets.push('medical.js','assets/wenkai.woff2','assets/fangsong.woff2')
 const urls=new Set(assets.map(file=>new URL(file,self.registration.scope).href))
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const cache=await caches.open(shell)

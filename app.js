@@ -112,7 +112,7 @@ function positionObject(){
   objectCard.style.top=Math.round(top)+'px'
   objectCard.style.transformOrigin=`${rect.left+rect.width/2-left}px ${top<rect.top?'bottom':'top'}`
 }
-function openWord(button,sound,note,withPhoto){
+function openWord(button,sound,note,withPhoto,speak=true){
   closeObject()
   const word=button.dataset.word
   activeObject=button
@@ -132,18 +132,18 @@ function openWord(button,sound,note,withPhoto){
   positionObject()
   requestAnimationFrame(()=>{if(activeObject===button)objectCard.classList.add('show')})
   if(!tools.hidden)showTools(false)
-  if(prefs.lookup)narrator.pronounce(word)
+  if(speak&&prefs.lookup)narrator.pronounce(word)
   return photoToken
 }
 if(window.ResizeObserver)new ResizeObserver(positionObject).observe(objectCard)
-async function showObject(button){
-  if(activeObject===button){closeObject();return}
+async function showObject(button,speak=false){
+  if(activeObject===button&&!speak){closeObject();return}
   const row=objectRows[Number(button.dataset.row)]
   if(!row)return
   const word=button.dataset.word
   const form=(row.forms||[]).find(([text])=>text===word)||(row.forms||[])[0]||[row.name,'']
   const pictured=button.dataset.pictured||word
-  const token=openWord(button,button.dataset.sound||form[1]||'',pictured===word?row.note||'':'',true)
+  const token=openWord(button,button.dataset.sound||form[1]||'',pictured===word?row.note||'':'',true,speak)
   photoButton.classList.remove('failed')
   photoButton.classList.add('loading')
   objectPhoto.removeAttribute('src')
@@ -221,7 +221,7 @@ article.addEventListener('click',event=>{
 document.addEventListener('pointerdown',event=>{
   dismissedCard=false
   if(objectCard.hidden)return
-  if(event.target.closest('#object-card,#lightbox,button.object,#text [data-sound]'))return
+  if(event.target.closest('#object-card,#lightbox,button.object'))return
   dismissedCard=true
   closeObject()
 },{passive:true})
@@ -611,11 +611,12 @@ function body(){
   select('#text').innerHTML=item.paras.map((text,index)=>{
     let offset=0
     const sounds=(prefs.py||prefs.lookup)?item.py[index]?.split(' '):null
-    const lines=narrator.sentences(text).map(sentence=>{
+    const lines=narrator.sentences(text,index).map(({text:sentence,group,note})=>{
+      if(note)return `<span class="medical-note" role="note"><b>批注</b>${escapeText(note)}</span>`
       const html=phonetics(sentence,sounds,current.book.subject,offset,boundary,base)
       base+=sentence.length
       offset+=countHan(sentence)
-      return `<span>${html}</span>`
+      return `<span data-group="${group}">${html}</span>`
     })
     return `<p>${lines.join('')}</p>`
   }).join('')
