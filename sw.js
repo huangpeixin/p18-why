@@ -1,6 +1,6 @@
-const shell='p18-why-shell-v38'
+const shell='p18-why-shell-v39'
 const reading='p18-why-reading-v2'
-const core=['index.html','style.css','app.js','listen.js','reading.js','pages.js','terms.js','segments.js','offline.js','medical.js']
+const core=['index.html','style.css','app.js','listen.js','reading.js','pages.js','terms.js','segments.js','plates.js','offline.js','medical.js']
 const reusable=['pond.webp','assets/wenkai.woff2','assets/fangsong.woff2']
 const extras=[...reusable,'mark.svg','manifest.webmanifest','icon-192.png','icon-512.png']
 const urls=new Set([...core,...extras].map(file=>new URL(file,self.registration.scope).href))

@@ -102,6 +102,7 @@ async function initOffline(){
     const plates=await index('data/illus.js')
     return [...new Set([
       ...photos.map(photo=>'assets/photos/'+photo.file),
+      ...Array.from(colorPlates.keys(),colorSource),
       ...Object.values(plates).flatMap(volume=>Object.values(volume).flat().map(picture=>picture.src))
     ])]
   }
@@ -300,7 +301,7 @@ async function initOffline(){
     return
   }finally{clearTimeout(timer)}
   button.disabled=false
-  button.textContent='离线保存全书（约 96 MB）'
+  button.textContent='离线保存全书（约 99 MB）'
   button.onclick=()=>running||waiting?pause():run()
   window.addEventListener('offline',()=>{if(running&&!paused)waitForNetwork()})
   window.addEventListener('online',()=>{if(waiting)run()})

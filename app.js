@@ -642,10 +642,7 @@ async function extras(token,book,item){
   if(token!==renderToken)return
   for(const picture of pictures.value?.[prefix+book.id]?.[item.n]||[]){
     if(!/^assets\/illus\/[^/]+\/[\w.-]+\.jpg$/.test(picture.src))continue
-    const image=new Image()
-    image.alt=item.title+' 插图'
-    image.src='./'+picture.src
-    select('#pictures').append(image)
+    select('#pictures').append(articlePlate(picture.src,item.title))
   }
   const notes=concepts.value?.concepts.filter(concept=>item.progress.includes(concept.id)&&concept.note)||[]
   if(notes.length)select('#notes').innerHTML='<details><summary>科学补充</summary>'+notes.map(({note})=>
