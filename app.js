@@ -637,14 +637,10 @@ select('#save').onclick=()=>{
   saveState()
 }
 select('#toc').onclick=()=>showDialog(nameOf(current.book),current.volume.articles.map(reading.chapter).join(''))
-async function extras(token,book,item){
-  const [pictures,concepts]=await Promise.allSettled([data('illus'),data('concepts')])
+async function showNotes(token,item){
+  const concepts=await data('concepts').catch(()=>null)
   if(token!==renderToken)return
-  for(const picture of pictures.value?.[prefix+book.id]?.[item.n]||[]){
-    if(!/^assets\/illus\/[^/]+\/[\w.-]+\.jpg$/.test(picture.src))continue
-    select('#pictures').append(articlePlate(picture.src,item.title))
-  }
-  const notes=concepts.value?.concepts.filter(concept=>item.progress.includes(concept.id)&&concept.note)||[]
+  const notes=concepts?.concepts.filter(concept=>item.progress.includes(concept.id)&&concept.note)||[]
   if(notes.length)select('#notes').innerHTML='<details><summary>科学补充</summary>'+notes.map(({note})=>
     `<h3>${escapeText(note.title)}</h3>${escapeText(note.text)}<br><small>${escapeText(note.source)}</small>`).join('')+'</details>'
 }
@@ -712,6 +708,7 @@ async function render(continuous=false,canRetry=true){
     if(token===renderToken&&select('.book-loading small'))select('.book-loading small').textContent='还在下载，请稍候…'
   },4500)
   try{
+    const plates=preloadPlates(token,id,Number(value)||1)
     if(!objectRows.length)data('photos').then(photos=>{
       if(token!==renderToken)return
       indexPhotos(photos)
@@ -740,7 +737,8 @@ async function render(continuous=false,canRetry=true){
       `<a href="#${escapeText(link.v.slice(prefix.length))}/${Number(link.n)}">${escapeText(link.t)}</a>`).join('')+'</details>')
     select('#pager').innerHTML=`${item.n>1?`<a href="#${id}/${item.n-1}">上一篇</a>`:'<span></span>'}
       <a href="#home">回书架</a>${item.n<volume.articles.length?`<a href="#${id}/${item.n+1}">下一篇</a>`:'<span></span>'}`
-    extras(token,book,item)
+    plates.then(attach=>attach?.(item))
+    showNotes(token,item)
     reading.enter(continuous)
     narrator.enter(continuous)
   }catch(error){

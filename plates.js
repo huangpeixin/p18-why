@@ -8,12 +8,35 @@ function colorSource(src){
   return src.replace(/\.jpg$/,'.webp')
 }
 
-function articlePlate(src,title){
+async function preloadPlates(token,id,number){
+  const index=await data('illus').catch(()=>null)
+  if(!index||token!==renderToken)return
+  function prepare(page){
+    return (index[prefix+id]?.[page]||[])
+      .filter(picture=>/^assets\/illus\/[^/]+\/[\w.-]+\.jpg$/.test(picture.src))
+      .map(picture=>articlePlate(picture.src))
+  }
+  const plates=prepare(number)
+  return item=>{
+    if(token!==renderToken)return
+    const nodes=item.n===number?plates:prepare(item.n)
+    for(const node of nodes)if(node.tagName==='IMG')node.alt=item.title+' 插图'
+    select('#pictures').append(...nodes)
+  }
+}
+
+function articlePlate(src){
   const image=new Image()
+  image.loading='eager'
+  image.decoding='async'
+  image.fetchPriority='high'
+  function load(target){
+    image.src=target
+    image.decode?.().catch(()=>{})
+  }
   const name=colorPlates.get(src)
   if(!name){
-    image.alt=title+' 插图'
-    image.src=src
+    load(src)
     return image
   }
   const button=document.createElement('button')
@@ -28,12 +51,17 @@ function articlePlate(src,title){
     image.onerror=()=>{
       image.onerror=null
       image.alt=name+(color?' · 原书插图':' · 彩色重绘')
-      image.src=color?src:colorSource(src)
+      load(color?src:colorSource(src))
       label.textContent=(color?'彩色图':'原图')+'加载失败，轻点重试'
       button.onclick=()=>display(color)
     }
-    image.src=target
+    load(target)
   }
   display(true)
+  if(!navigator.connection?.saveData){
+    const original=new Image()
+    original.fetchPriority='low'
+    original.src=src
+  }
   return button
 }
